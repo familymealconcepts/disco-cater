@@ -23,7 +23,7 @@ const GRADIENT = 'linear-gradient(90deg, #6466E8 0%, #C044C8 50%, #F0468A 100%)'
 
 function trackEvent(name: string, params?: Record<string, string>) {
   if (typeof window !== 'undefined' && (window as any).gtag) {
-    (window as any).gtag('event', name, params)
+    (window as any).gtag('event', name, { ...params, send_to: 'G-KQV7RLHXTH' }) // Disco's GA4 only (lib/analytics.ts)
   }
 }
 

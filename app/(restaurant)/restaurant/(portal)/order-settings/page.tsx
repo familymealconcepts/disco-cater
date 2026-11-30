@@ -4,6 +4,7 @@ import { useSelectedRestaurant } from '../_components/SelectedRestaurantContext'
 import { isFmSystemHolidayName } from '../../../../../lib/holidays'
 import { suggestEmailCorrection, emailDomainOf } from '../../../../../lib/email-typo'
 import { MoreInfoField } from '../../../../components/MoreInfo'
+import AdTrackingSettings from '../../../../components/AdTrackingSettings'
 
 const F = "'DM Sans', sans-serif"
 const DARK = '#1A1028'
@@ -589,6 +590,9 @@ export default function OrderSettingsPage() {
           </div>
         )}
       </Section>
+
+      {/* Ad tracking (lib/ad-tracking.ts). Saves on its own button. */}
+      <AdTrackingSettings key={selectedRestaurantRef || 'none'} cardStyle={{ background: '#fff', borderRadius: 12, padding: '24px 28px', border: '1px solid #eee', marginBottom: 20 }} inputStyle={inputStyle} />
 
       {/* Scheduling Override */}
       <Section title="Scheduling Override (Closed Days)">

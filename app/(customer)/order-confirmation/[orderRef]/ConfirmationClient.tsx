@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import GlobalHeader from '../../../components/GlobalHeader'
+import RestaurantAdTags from '../../../components/RestaurantAdTags'
 import { formatTimeWindow } from '../../../../lib/utils/deliveryTimeWindow'
 import { FulfillmentDateTime } from '../../../components/FulfillmentDateTime'
 
@@ -114,6 +115,8 @@ export default function ConfirmationClient({ orderRef }: { orderRef: string }) {
 
   return (
     <div style={{ minHeight: '100svh', background: '#f8f8fc', fontFamily: F }}>
+      {/* The restaurant's own ad tags, for an order placed on its own link only; page view, never a purchase. */}
+      <RestaurantAdTags orderRef={orderRef} />
       <GlobalHeader />
 
       <div style={{ maxWidth: 640, margin: '0 auto', padding: '48px 24px 80px' }}>

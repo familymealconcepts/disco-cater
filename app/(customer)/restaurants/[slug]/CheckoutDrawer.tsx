@@ -7,6 +7,7 @@ import { cartLineTotal, cartSubtotal } from '../../../../lib/pricing/cart'
 import { formatCurrency } from '../../../../lib/pricing/lineItem'
 import { trackEvent } from '../../../../lib/analytics'
 import { conversionValue, firstConversionForOrder } from '../../../../lib/checkout-conversion'
+import { fireRestaurantPurchase } from '../../../../lib/restaurant-ad-tags'
 import { adTrackingOptedOut } from '../../../../lib/privacy-choices'
 import { sanitizePhone, formatPhoneDisplay } from '../../../../lib/utils/phone'
 import { formatTimeWindow } from '../../../../lib/utils/deliveryTimeWindow'
@@ -918,6 +919,12 @@ export default function CheckoutDrawer({
   // GA4 de-duplicates transaction_id for `purchase` only, not for a custom event like this one.
   function trackCheckoutCompleted(orderNumber: number | string, placeData: Record<string, unknown> | null) {
     const transactionId = String(orderNumber)
+    // The restaurant's OWN ad accounts (lib/restaurant-ad-tags.ts): its own ordering link only
+    // (1P), never Direct Entry, never the marketplace. Separate from Disco's event below, with its
+    // own once-per-order guard; a no-op when the restaurant has no ad tracking set.
+    if (isFirstParty && !isDirectEntry) {
+      try { fireRestaurantPurchase({ orderNumber: transactionId, value: conversionValue(placeData, trackingTotal).value }) } catch { /* never break checkout */ }
+    }
     let store: Storage | null = null
     try { store = window.sessionStorage } catch {}
     if (!firstConversionForOrder(transactionId, store)) return

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { checkOrderingWouldDisable } from '../../../../../lib/ordering-validation'
 import { MoreInfoField } from '../../../../components/MoreInfo'
+import AdTrackingSettings from '../../../../components/AdTrackingSettings'
 import AddressSearchInput from '../../../../components/AddressSearchInput'
 import { pickedOneLine, type AddressPick, type PickedPlace } from '../../../../../lib/address-pick'
 
@@ -668,6 +669,9 @@ export default function EditRestaurantDialog({ restaurantRef, onClose, onSaved }
                 <div style={sTitle}>More Info</div>
                 <MoreInfoField value={moreInfo} onChange={setMoreInfo} inputStyle={input} />
               </div>
+
+              {/* Ad tracking: the restaurant's own Google / Meta IDs (lib/ad-tracking.ts). Saves on its own button. */}
+              <AdTrackingSettings adminRef={restaurantRef} cardStyle={section} inputStyle={input} />
 
               {/* Map listing (Neon disco_restaurant_cache) */}
               <div style={section}>

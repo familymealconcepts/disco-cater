@@ -3,6 +3,9 @@ import { MENU_ACTIVE_SQL } from '../../../../lib/menu-state'
 import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
 import RestaurantClient from './RestaurantClient'
+import RestaurantAdTags from '../../../components/RestaurantAdTags'
+import { readAdTrackingSafe } from '../../../../lib/ad-tracking-store'
+import { hasAnyAdTracking } from '../../../../lib/ad-tracking'
 import NoLongerAvailable from '../../../components/NoLongerAvailable'
 import { cityForLocation } from '../../_city/CityLanding'
 import { assertRestaurantOrderable } from '../../../../lib/restaurant-orderable'
@@ -859,8 +862,12 @@ export async function RestaurantView({
   // which is what a customer should get — never a 404.
   const native = await loadDiscoNativeRestaurant(slug)
   if (native) {
+    // The restaurant's own ad tags: read ONLY on its own ordering link (1P). The marketplace route
+    // never reads them, so they can never load there (lib/restaurant-ad-tags.ts).
+    const nativeAds = isFirstParty ? await readAdTrackingSafe(native.reference) : null
     return (
       <>
+        {hasAnyAdTracking(nativeAds) && <RestaurantAdTags restaurantRef={native.reference} config={nativeAds} />}
         <RestaurantJsonLd
           name={native.restaurant.name}
           slug={slug}
@@ -929,6 +936,8 @@ export async function RestaurantView({
   const fmDetail = await fetchFmRestaurantByRef(fmRestaurant.reference)
   const fmAnnouncement = await fetchFmAnnouncement(fmRestaurant.reference)
   const fmMoreInfo = await fetchDiscoMoreInfo(fmRestaurant.reference)
+  // Own ordering link (1P) only, as above. Stored on the FM reference's overrides row, like More Info.
+  const fmAds = isFirstParty ? await readAdTrackingSafe(fmRestaurant.reference) : null
   const fmFullAddress = formatFullAddress(fmDetail?.address)
   const rawMenuData = await fetchMenuData(fmRestaurant.reference)
   // FM-BACKED RESTAURANTS GET THE SAME TREATMENT AS NATIVE ONES. Disco does not
@@ -969,6 +978,7 @@ export async function RestaurantView({
 
   return (
     <>
+      {hasAnyAdTracking(fmAds) && <RestaurantAdTags restaurantRef={fmRestaurant.reference} config={fmAds} />}
       <RestaurantJsonLd
         name={restaurant.name}
         slug={slug}

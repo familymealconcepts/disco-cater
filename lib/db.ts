@@ -1,6 +1,7 @@
 import { neon, type NeonQueryFunction } from '@neondatabase/serverless'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { PG_PATTERNS as AD_PG_PATTERNS } from './ad-tracking'
 
 // Lazy Neon client. `neon()` throws if DATABASE_URL is unset, and it would do
 // so at *import* time — which crashes `next build`'s page-data collection on
@@ -264,6 +265,23 @@ export async function runMigrations(): Promise<void> {
     // "More Info" (2026-11-04): optional plain-text note for diners, shown behind a button under
     // the address on the ordering page. Disco-only for native and FM-backed alike. lib/more-info.ts.
     `ALTER TABLE disco_restaurant_overrides ADD COLUMN IF NOT EXISTS more_info TEXT`,
+    // Restaurant ad tracking (2026-11-29, lib/ad-tracking.ts): the restaurant's own Google Ads /
+    // GA4 tag IDs, Google Ads conversion label and Meta Pixel ID, loaded only on its /order page.
+    // IDs only. The CHECK refuses anything else even when written around the form, and the
+    // ordering page checks each value again before loading it.
+    `ALTER TABLE disco_restaurant_overrides ADD COLUMN IF NOT EXISTS ad_google_ads_id TEXT`,
+    `ALTER TABLE disco_restaurant_overrides ADD COLUMN IF NOT EXISTS ad_ga4_id TEXT`,
+    `ALTER TABLE disco_restaurant_overrides ADD COLUMN IF NOT EXISTS ad_google_conversion_label TEXT`,
+    `ALTER TABLE disco_restaurant_overrides ADD COLUMN IF NOT EXISTS ad_meta_pixel_id TEXT`,
+    `DO $$ BEGIN
+       IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'disco_overrides_ad_ids_only') THEN
+         ALTER TABLE disco_restaurant_overrides ADD CONSTRAINT disco_overrides_ad_ids_only CHECK (
+           (ad_google_ads_id IS NULL OR ad_google_ads_id ~ '${AD_PG_PATTERNS.googleAds}')
+           AND (ad_ga4_id IS NULL OR ad_ga4_id ~ '${AD_PG_PATTERNS.ga4}')
+           AND (ad_google_conversion_label IS NULL OR ad_google_conversion_label ~ '${AD_PG_PATTERNS.label}')
+           AND (ad_meta_pixel_id IS NULL OR ad_meta_pixel_id ~ '${AD_PG_PATTERNS.metaPixel}'));
+       END IF;
+     END $$`,
     `ALTER TABLE disco_restaurant_overrides ADD COLUMN IF NOT EXISTS text_notifications_enabled BOOLEAN NOT NULL DEFAULT false`,
     // Disco-side mirror of FM's per-restaurant `moneyFlow` (DIRECT | FAMILY_MEAL),
     // written alongside the FM money-flow PUT.

@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from 'react'
 import { HOLIDAYS } from '../../../../../../lib/holidays'
 import { useSelectedRestaurant } from '../../_components/SelectedRestaurantContext'
 import { MoreInfoField } from '../../../../../components/MoreInfo'
+import AdTrackingSettings from '../../../../../components/AdTrackingSettings'
 
 const F = "'DM Sans', sans-serif"
 const DARK = '#1A1028'
@@ -408,6 +409,9 @@ export default function RestaurantSettingsPage() {
           <button onClick={addClosedDay} style={{ background: BLUE, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: F }}>Add</button>
         </div>
       </div>
+
+      {/* 12 — Ad tracking (lib/ad-tracking.ts). Saves on its own button, not the header Save. */}
+      <AdTrackingSettings key={restaurantRef || 'none'} cardStyle={card} inputStyle={input} />
     </div>
   )
 }
