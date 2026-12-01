@@ -227,6 +227,33 @@ customer, not a reason to leave it broken. Report the defect accurately AND
 report the exposure accurately; they are two separate numbers and conflating
 them in either direction is the error.
 
+## DATES AND TIMES ARE THE RESTAURANT'S — NEVER THE VIEWER'S, NEVER UTC (Peter, 2026-12-01)
+
+Every date and time is resolved in the **restaurant's own time zone**
+(`disco_restaurant_cache.timezone`). Not the browser's zone of whoever is looking,
+and not UTC. A customer in London, a restaurant owner travelling in Europe and our
+team in New York must all see the same day for the same restaurant.
+
+- **Date-only values** (closed days, blackouts, order_date, menu start/end, promo
+  windows) are plain `YYYY-MM-DD` strings. Compare and display them AS STRINGS, or
+  format with `timeZone: 'UTC'` purely to print the digits as written. Never
+  `new Date('YYYY-MM-DD…')` followed by `toISOString()`: local midnight read back in
+  UTC moves the date a day earlier for anyone east of UTC. That exact bug showed
+  Bird & Co's Dec 24–25 closure as Dec 23–24 to its owner in Europe (fixed in
+  `lib/scheduling/cutoffs.ts` skippedDateSet; guarded by
+  `scripts/tests/closed-days-timezone.test.ts`, which runs in 8 zones).
+- **"Today", "tomorrow", "this week"** are the restaurant's: `orderDayKey(new Date(), tz)`
+  (lib/order-time.ts), or `wallClockInZone` (lib/scheduling/cutoffs.ts) for scheduling.
+  Never `new Date().toISOString().slice(0, 10)` (that is UTC "today", which is
+  already tomorrow on the US East Coast from 7 PM) and never a bare `getDate()`.
+- **Instants** (placed, paid, edited) are formatted with `lib/order-time.ts` in the
+  restaurant's zone, with its abbreviation.
+- **No restaurant in context** (a multi-location view whose locations span zones, a
+  Super Admin screen not about one restaurant): do NOT silently fall back to UTC or the
+  viewer's zone. Use the zone the screen is actually about, or say which zone is shown
+  on screen, and report the gap. The existing Eastern fallback for a restaurant with no
+  saved zone (`DEFAULT_RESTAURANT_TIMEZONE`) is visible by its abbreviation; keep it that way.
+
 ## THERE ARE NO TRANSACTIONS IN THIS REPO — read before any write to a live table
 
 `lib/db.ts` uses `neon()` in **HTTP mode**. Every statement is its own HTTP request and

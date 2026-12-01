@@ -530,7 +530,11 @@ function skippedDateSet(s: FmScheduleLike): Set<string> {
     const cur = new Date(`${from}T00:00:00`)
     const end = new Date(`${to}T00:00:00`)
     for (let i = 0; i < 366 && cur <= end; i++) {
-      out.add(cur.toISOString().slice(0, 10))
+      // LOCAL date, never toISOString(): cur is local midnight, and converting that
+      // to UTC moved every closure a day EARLIER for anyone east of UTC (Emily at
+      // Bird & Co, in Europe, saw Dec 24-25 as Dec 23-24, 2026-12-01). Dates are
+      // the restaurant's, so they are compared as the plain dates they are.
+      out.add(localISODate(cur))
       cur.setDate(cur.getDate() + 1)
     }
   }
