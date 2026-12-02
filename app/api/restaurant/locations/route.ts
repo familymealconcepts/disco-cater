@@ -23,8 +23,8 @@ const FM = process.env.FM_API_BASE_URL || 'https://api.familymeal.com'
 // portal shell already assumes: RESTAURANT_USER_NAV has no Locations entry, so
 // an ADMIN was never meant to reach this list at all.
 //
-// SUPER_ADMIN keeps EXACTLY today's behaviour (their own business_name/
-// email-domain group) rather than becoming unrestricted here — a true "every
+// SUPER_ADMIN keeps EXACTLY today's behaviour (their own grants, else business_name
+// group; email-domain grouping was removed 2026-12-02) rather than becoming unrestricted here — a true "every
 // restaurant" view would need a real list-all-restaurants query, which does not
 // exist; building one wasn't in scope.
 async function discoLocations(ctx: NonNullable<Awaited<ReturnType<typeof getRestaurantAuthContext>>>, req: NextRequest) {

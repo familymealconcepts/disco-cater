@@ -91,7 +91,7 @@ export async function requireWritableRestaurantRef(claimedRef: unknown): Promise
 // A handful of disco-native routes already hold a `ctx` (from
 // getRestaurantAuthContext()) and only need a yes/no "is this specific ref in
 // reach" check against ONE of two existing group primitives — discoGroupRefs
-// (business_name/email-domain grouping, preferring explicit
+// (business_name grouping — never email domain, removed 2026-12-02 — preferring explicit
 // disco_restaurant_location_access when present) or getLocationAccessRefs
 // (the explicit ACL table only, home-ref fallback). Neither primitive branches
 // on role: they just answer "what is this email's group," which is the wrong

@@ -304,15 +304,6 @@ export async function validateDiscoRestaurantSession(token: string): Promise<Dis
   }
 }
 
-// The email's domain (lowercased), or null when unparseable. Used as the
-// group fallback when an account has no business_name.
-export function discoEmailDomain(email: string): string | null {
-  const at = email.indexOf('@')
-  if (at < 0) return null
-  const d = email.slice(at + 1).trim().toLowerCase()
-  return d || null
-}
-
 export interface DiscoGroupAccount {
   id: number
   email: string
@@ -406,8 +397,9 @@ export async function getHomeLocationRef(email: string): Promise<string | null> 
 
 // All disco_restaurant_accounts / locations a SYSTEM_ADMIN can see. Prefers the
 // explicit disco_restaurant_location_access table (Feature 1); falls back to the
-// legacy business_name / email-domain grouping when the account has no explicit
-// access rows yet (un-migrated SAs), so existing groups keep working.
+// legacy business_name grouping when the account has no explicit access rows,
+// and otherwise to the account's own row only. Email-domain grouping is gone
+// (see the comment at the end of the function).
 // Shared by SYSTEM_ADMIN group-wide promotion and by order/location scoping so
 // the two always agree on which locations a SYSTEM_ADMIN can see.
 export async function getDiscoGroupAccounts(businessName: string | null, email: string): Promise<DiscoGroupAccount[]> {
@@ -472,16 +464,16 @@ export async function getDiscoGroupAccounts(businessName: string | null, email: 
         FROM disco_restaurant_accounts WHERE business_name = ${bn} AND archived_at IS NULL
       `) as DiscoGroupAccount[]
     }
-    const domain = discoEmailDomain(e)
-    if (!domain) {
-      return (await sql`
-        SELECT id, email, restaurant_reference, restaurant_name, business_name, role
-        FROM disco_restaurant_accounts WHERE email = ${e} AND archived_at IS NULL
-      `) as DiscoGroupAccount[]
-    }
+    // NO EMAIL-DOMAIN GROUPING (removed 2026-12-02, Peter). It used to return
+    // every account sharing this email's domain, so a System Admin with no
+    // grants on a shared domain was handed strangers' restaurants:
+    // westhilldeli@gmail.com (a FamilyMeal System Admin with no Disco grants)
+    // was listed all 90 restaurants with a gmail.com login, and
+    // @familymeal.com test admins all 368. A shared domain is not a shared
+    // business. Without grants an account reaches only its own row's location.
     return (await sql`
       SELECT id, email, restaurant_reference, restaurant_name, business_name, role
-      FROM disco_restaurant_accounts WHERE LOWER(SPLIT_PART(email, '@', 2)) = ${domain} AND archived_at IS NULL
+      FROM disco_restaurant_accounts WHERE lower(email) = lower(${e}) AND archived_at IS NULL
     `) as DiscoGroupAccount[]
   } catch (err) {
     console.error('[getDiscoGroupAccounts] scoping lookup failed — returning empty:', err instanceof Error ? err.message : err)

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminAuthHeader, getAdminEmail } from '../../../../../../lib/admin-auth'
 import { runDiscoOrderMigrations, sql } from '../../../../../../lib/db'
-import { discoEmailDomain, grantLocationAccess } from '../../../../../../lib/disco-restaurant-auth'
+import { grantLocationAccess } from '../../../../../../lib/disco-restaurant-auth'
 import { getFmServiceAuthHeader } from '../../../../../../lib/fm-service-auth'
 import { fmFetch } from '../../../../../../lib/fm-fetch'
 
@@ -143,7 +143,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ref
     const primary = accounts[0]
     const promotedIds = new Set<number>()
 
-    // Promote the whole group: by business_name when set, else email domain.
+    // Promote the whole group when it has a business_name. NEVER by email domain
+    // (removed 2026-12-02, Peter): with a gmail.com primary that promoted every
+    // gmail.com login on Disco — 114 accounts at 90 unrelated restaurants. With
+    // no business_name only the matched account itself is promoted (below).
     const bn = (primary.business_name || '').trim()
     if (bn) {
       const rows = (await sql`
@@ -151,15 +154,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ref
         WHERE business_name = ${bn} RETURNING id
       `) as Array<{ id: number }>
       rows.forEach(r => promotedIds.add(r.id))
-    } else {
-      const domain = discoEmailDomain(primary.email)
-      if (domain) {
-        const rows = (await sql`
-          UPDATE disco_restaurant_accounts SET role = 'SYSTEM_ADMIN', updated_at = NOW()
-          WHERE LOWER(SPLIT_PART(email, '@', 2)) = ${domain} RETURNING id
-        `) as Array<{ id: number }>
-        rows.forEach(r => promotedIds.add(r.id))
-      }
     }
 
     // Always promote the matched account itself — covers a null business_name +
