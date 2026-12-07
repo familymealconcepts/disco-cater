@@ -14,8 +14,8 @@ import {
   DISCO_RESTAURANT_COOKIE_OPTS,
 } from '../../../../lib/disco-restaurant-auth'
 import { setMarketplaceVisible } from '../../../../lib/marketplace-switch'
-import { orderFormAcceptanceProblem, type OrderFormAcceptancePayload } from '../../../../lib/legal/merchant-order-form'
-import { recordOnboardingAcceptance } from '../../../../lib/legal/merchant-agreements'
+import { recordOnboardingAgreements } from '../../../../lib/legal/merchant-agreements'
+import { alertOps } from '../../../../lib/ops-alert'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -125,21 +125,9 @@ export async function POST(req: NextRequest) {
 
   if (!email) return NextResponse.json({ error: 'Email is required.' }, { status: 400 })
 
-  // ── THE MERCHANT ORDER FORM MUST BE ACCEPTED (Peter, 7 Dec 2026) ─────────────
-  // Checked before anything is written. The browser sends the version and rates it
-  // displayed; anything but the current version at the standard rates is refused, so
-  // a merchant is never recorded as accepting text they were not shown. A tab resumed
-  // from before this step existed has no acceptance and is sent back to it
-  // (code 'order-form-required'). The record itself is written below, once the
-  // restaurant exists (lib/legal/merchant-agreements.ts).
-  const agreements = (body?.agreements ?? null) as { orderForm?: unknown; termsAcceptedAt?: unknown } | null
-  const orderFormProblem = orderFormAcceptanceProblem(agreements?.orderForm)
-  if (orderFormProblem || !agreements?.termsAcceptedAt) {
-    return NextResponse.json({
-      error: 'Please review and accept the Terms of Service and the Merchant Order Form to finish.',
-      code: 'order-form-required', reason: orderFormProblem || 'terms-missing',
-    }, { status: 400 })
-  }
+  // What the browser reports for the background agreements record (Terms ticked, Order Form
+  // shown on the Marketplace step). Optional: a missing or old payload never blocks onboarding.
+  const agreements = (body?.agreements ?? null) as { orderFormShown?: unknown; termsAcceptedAt?: unknown } | null
 
   const address = [street, city, state, zip].filter(Boolean).join(', ')
   const location = [city, state].filter(Boolean).join(', ')
@@ -271,21 +259,32 @@ export async function POST(req: NextRequest) {
     `
     await setMarketplaceVisible(ref, joinedMarketplace, { source: 'onboarding', actorEmail: email || null, authType: 'disco' })
 
-    // ── Record what the merchant accepted (Order Form + Terms + Privacy) ───────
-    // After the overrides row exists, so the record captures the lead-gen settings
-    // checkout will actually charge. A failure here fails the request: the route is
-    // retry-safe and the insert is idempotent, so a retry records it once. Finishing
-    // onboarding with no record of acceptance is the outcome this exists to prevent.
-    await recordOnboardingAcceptance({
-      restaurantReference: ref,
-      email,
-      name: [firstName, lastName].filter(Boolean).join(' ') || null,
-      joinedMarketplace,
-      orderForm: agreements.orderForm as OrderFormAcceptancePayload,
-      termsAcceptedAt: typeof agreements.termsAcceptedAt === 'string' ? agreements.termsAcceptedAt : null,
-      ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || null,
-      userAgent: req.headers.get('user-agent'),
-    })
+    // ── Background record: Terms/Privacy accepted + Order Form shown (Peter, 7 Dec 2026) ──
+    // After the overrides row exists, so it captures the lead-gen settings checkout will
+    // charge. Invisible to the merchant and NEVER blocks onboarding: a failure alerts ops
+    // (the merchant still finishes), and the insert is idempotent if they retry.
+    try {
+      await recordOnboardingAgreements({
+        restaurantReference: ref,
+        email,
+        name: [firstName, lastName].filter(Boolean).join(' ') || null,
+        joinedMarketplace,
+        termsAcceptedAt: typeof agreements?.termsAcceptedAt === 'string' ? agreements.termsAcceptedAt : null,
+        orderFormShown: agreements?.orderFormShown ?? null,
+        ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || null,
+        userAgent: req.headers.get('user-agent'),
+      })
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      console.error('[complete] agreements record failed (continuing):', msg)
+      await alertOps({
+        severity: 'warn',
+        headline: "A new partner finished onboarding but their Terms / Order Form record couldn't be saved",
+        lines: [`${restaurantName} (${email}), restaurant ${ref}.`, msg.slice(0, 300)],
+        action: 'note the time and what they were shown; the record table is disco_merchant_agreements.',
+        context: { restaurantReference: ref, email },
+      }).catch(() => null)
+    }
     await sql`
       UPDATE disco_restaurant_accounts SET joined_marketplace = ${joinedMarketplace}, updated_at = NOW()
       WHERE restaurant_reference = ${ref}

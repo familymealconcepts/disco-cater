@@ -1,5 +1,4 @@
 'use client'
-import MerchantOrderFormView from './MerchantOrderFormView'
 import { MERCHANT_ORDER_FORM_VERSION, STANDARD_ORDER_FORM_RATES } from '../../lib/legal/merchant-order-form'
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
@@ -117,13 +116,11 @@ export default function BecomeAPartnerClient() {
   const [iconUploading, setIconUploading] = useState(false)
 
   const [agree, setAgree] = useState(false)
-  // When each box was ticked (ISO, browser clock). Sent to /complete, which records the
-  // acceptance with its own server time (lib/legal/merchant-agreements.ts).
+  // Background record only (nothing shown to the merchant): when the Terms box was ticked,
+  // and when the Marketplace step — with its Merchant Order Form link — was shown.
+  // /complete stores them with its own server time (lib/legal/merchant-agreements.ts).
   const [termsAcceptedAt, setTermsAcceptedAt] = useState('')
-  const [orderFormAccepted, setOrderFormAccepted] = useState(false)
-  const [orderFormAcceptedAt, setOrderFormAcceptedAt] = useState('')
-  // Version the ticked box applies to; a snapshot from an older version doesn't count.
-  const [orderFormVersion, setOrderFormVersion] = useState('')
+  const [orderFormShownAt, setOrderFormShownAt] = useState('')
   const [joinedMarketplace, setJoinedMarketplace] = useState(false)
   const [deliveryEnabled, setDeliveryEnabled] = useState(false)
 
@@ -210,7 +207,7 @@ export default function BecomeAPartnerClient() {
       const s = snap as {
         form?: Partial<FormState>; addr?: Partial<AddressState>; logoUrl?: unknown; iconUrl?: unknown
         agree?: unknown; joinedMarketplace?: unknown; deliveryEnabled?: unknown
-        termsAcceptedAt?: unknown; orderFormAccepted?: unknown; orderFormAcceptedAt?: unknown; orderFormVersion?: unknown
+        termsAcceptedAt?: unknown; orderFormShownAt?: unknown
         stripeConnected?: unknown; restaurantRef?: unknown; step?: unknown
       }
       if (s.form) setForm(f => ({ ...f, ...s.form, password: '' })) // password never persisted
@@ -219,10 +216,7 @@ export default function BecomeAPartnerClient() {
       if (typeof s.iconUrl === 'string') setIconUrl(s.iconUrl)
       if (typeof s.agree === 'boolean') setAgree(s.agree)
       if (typeof s.termsAcceptedAt === 'string') setTermsAcceptedAt(s.termsAcceptedAt)
-      // An Order Form acceptance only carries over for the version on screen now.
-      if (s.orderFormVersion === MERCHANT_ORDER_FORM_VERSION && s.orderFormAccepted === true && typeof s.orderFormAcceptedAt === 'string') {
-        setOrderFormAccepted(true); setOrderFormAcceptedAt(s.orderFormAcceptedAt); setOrderFormVersion(MERCHANT_ORDER_FORM_VERSION)
-      }
+      if (typeof s.orderFormShownAt === 'string') setOrderFormShownAt(s.orderFormShownAt)
       if (typeof s.joinedMarketplace === 'boolean') setJoinedMarketplace(s.joinedMarketplace)
       if (typeof s.deliveryEnabled === 'boolean') setDeliveryEnabled(s.deliveryEnabled)
       if (typeof s.stripeConnected === 'boolean') setStripeConnected(s.stripeConnected)
@@ -284,12 +278,17 @@ export default function BecomeAPartnerClient() {
           step,
           form: { ...form, password: '' },
           addr, logoUrl, iconUrl, agree, joinedMarketplace, deliveryEnabled, stripeConnected, restaurantRef,
-          termsAcceptedAt, orderFormAccepted, orderFormAcceptedAt, orderFormVersion,
+          termsAcceptedAt, orderFormShownAt,
         }
         sessionStorage.setItem(SNAP_KEY, JSON.stringify(snap))
       }
     } catch { /* sessionStorage unavailable */ }
-  }, [restored, step, form, addr, logoUrl, iconUrl, agree, joinedMarketplace, deliveryEnabled, stripeConnected, restaurantRef, termsAcceptedAt, orderFormAccepted, orderFormAcceptedAt, orderFormVersion])
+  }, [restored, step, form, addr, logoUrl, iconUrl, agree, joinedMarketplace, deliveryEnabled, stripeConnected, restaurantRef, termsAcceptedAt, orderFormShownAt])
+
+  // The Marketplace step (step 3) shows the Merchant Order Form link: note when, once.
+  useEffect(() => {
+    if (step === 3 && !orderFormShownAt) setOrderFormShownAt(new Date().toISOString())
+  }, [step, orderFormShownAt])
 
   // Google Places Autocomplete on the restaurant address (step 1). Progressive
   // enhancement — manual entry still works without the script/key.
@@ -495,10 +494,11 @@ export default function BecomeAPartnerClient() {
           street: addr.street, city: addr.city, state: addr.state, zip: addr.zip,
           logoUrl, iconUrl, restaurantReference: restaurantRef,
           joinedMarketplace, deliveryEnabled, stripeConnected,
+          // Background record (see lib/legal/merchant-agreements.ts). Never required.
           agreements: {
             termsAcceptedAt: termsAcceptedAt || null,
-            orderForm: orderFormAccepted && orderFormVersion === MERCHANT_ORDER_FORM_VERSION
-              ? { version: MERCHANT_ORDER_FORM_VERSION, rates: STANDARD_ORDER_FORM_RATES, acceptedAt: orderFormAcceptedAt }
+            orderFormShown: orderFormShownAt
+              ? { version: MERCHANT_ORDER_FORM_VERSION, rates: STANDARD_ORDER_FORM_RATES, shownAt: orderFormShownAt }
               : null,
           },
           menuFileName: menuTab === 'pdf' ? (menuFile?.name || '') : (menuUrl.trim() || ''),
@@ -508,13 +508,6 @@ export default function BecomeAPartnerClient() {
       if (!res.ok || !data?.success) {
         setError(data?.error || 'Something went wrong creating your account. Please try again.')
         setCompleting(false)
-        // The acceptance is missing or out of date: back to the pricing step to accept it.
-        if (data?.code === 'order-form-required') {
-          setOrderFormAccepted(false); setOrderFormAcceptedAt(''); setOrderFormVersion('')
-          // Reaching the final step again must submit again (the auto-submit is one-shot).
-          completeFired.current = false
-          setStep(2)
-        }
         return
       }
       if (data.restaurantReference) setRestaurantRef(String(data.restaurantReference))
@@ -768,30 +761,8 @@ export default function BecomeAPartnerClient() {
                 </span>
               </label>
 
-              {/* Merchant Order Form — required, alongside the Terms. The rates shown are the
-                  standard ones checkout charges; the server records this exact text. */}
-              <div style={{ border: '1px solid #e5e7eb', borderRadius: 12, padding: '14px 16px', maxHeight: 300, overflowY: 'auto', background: '#fafafc' }}>
-                <MerchantOrderFormView rates={STANDARD_ORDER_FORM_RATES} compact />
-              </div>
-              <div style={{ fontSize: 12, margin: '6px 2px 0' }}>
-                <a href="/merchant-order-form" target="_blank" rel="noopener noreferrer" style={{ color: '#5B6FE8' }}>Open the Order Form in a new tab</a>
-              </div>
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 11, cursor: 'pointer', margin: '14px 0 18px' }}>
-                <input type="checkbox" checked={orderFormAccepted}
-                  onChange={e => {
-                    const on = e.target.checked
-                    setOrderFormAccepted(on)
-                    setOrderFormAcceptedAt(on ? new Date().toISOString() : '')
-                    setOrderFormVersion(on ? MERCHANT_ORDER_FORM_VERSION : '')
-                  }}
-                  style={{ width: 18, height: 18, marginTop: 1, accentColor: BLUE, cursor: 'pointer', flexShrink: 0 }} />
-                <span style={{ fontSize: 14, color: DARK, fontWeight: 600, lineHeight: 1.5 }}>
-                  I accept the Disco Cater Merchant Order Form above, including its fees
-                </span>
-              </label>
-
-              <button onClick={() => { setError(''); setStep(3) }} disabled={!agree || !orderFormAccepted || pwBlocked}
-                style={{ ...primaryBtn, opacity: agree && orderFormAccepted && !pwBlocked ? 1 : 0.5, cursor: agree && orderFormAccepted && !pwBlocked ? 'pointer' : 'default' }}>
+              <button onClick={() => { setError(''); setStep(3) }} disabled={!agree || pwBlocked}
+                style={{ ...primaryBtn, opacity: agree && !pwBlocked ? 1 : 0.5, cursor: agree && !pwBlocked ? 'pointer' : 'default' }}>
                 Continue
               </button>
             </div>
@@ -811,6 +782,9 @@ export default function BecomeAPartnerClient() {
               </div>
               <div style={{ fontSize: 12, color: '#999', margin: '10px 2px 0', lineHeight: 1.5 }}>
                 All First-Party ordering fees apply.
+              </div>
+              <div style={{ fontSize: 12, color: '#999', margin: '4px 2px 0', lineHeight: 1.5 }}>
+                <a href="/merchant-order-form" target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} style={{ color: '#5B6FE8' }}>See the full Merchant Order Form</a>
               </div>
 
               <button onClick={() => { setError(''); setJoinedMarketplace(true); setStep(4) }} disabled={pwBlocked}

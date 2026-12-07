@@ -111,10 +111,10 @@ async function testOnboarding(origin: string): Promise<TestResult> {
       restaurantName: name, email, phone: '5551234567', zip: '10001',
       joinedMarketplace: false, deliveryEnabled: false, stripeConnected: false,
       restaurantReference: ref, agreedToPricing: true, agreedToDelivery: false,
-      // /complete refuses without the Merchant Order Form + Terms acceptance a real partner sends.
+      // The background record a real partner's browser sends (lib/legal/merchant-agreements.ts).
       agreements: {
         termsAcceptedAt: new Date().toISOString(),
-        orderForm: { version: MERCHANT_ORDER_FORM_VERSION, rates: STANDARD_ORDER_FORM_RATES, acceptedAt: new Date().toISOString() },
+        orderFormShown: { version: MERCHANT_ORDER_FORM_VERSION, rates: STANDARD_ORDER_FORM_RATES, shownAt: new Date().toISOString() },
       },
     },
   })

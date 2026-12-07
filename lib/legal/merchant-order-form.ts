@@ -1,15 +1,14 @@
 // ─── The Disco Cater Merchant Order Form ─────────────────────────────────────
 //
-// What a merchant accepts during become-a-partner, alongside the Terms. PURE and
-// client-safe on purpose: the onboarding step renders it from this file, and
-// /api/become-a-partner/complete renders it again from the same file to store the
-// exact text the merchant was shown (disco_merchant_agreements). The two can only
-// match if they share one renderer.
+// An INFORMATION page (/merchant-order-form), linked from the become-a-partner
+// Marketplace step the way the Terms link works on the step before. Merchants sign
+// and tick nothing for it (Peter, 7 Dec 2026). PURE and client-safe: the page renders
+// from this file, and /api/become-a-partner/complete renders it again from the same
+// file to keep, in the background, the exact text and rates the merchant was shown
+// (disco_merchant_agreements). One renderer, so the two cannot differ.
 //
-// CHANGING THE WORDING OR A FEE: bump MERCHANT_ORDER_FORM_VERSION. A stored
-// acceptance names its version, and the server refuses an acceptance of any version
-// but the current one, so a merchant is never recorded as accepting text they were
-// not shown. Old acceptances keep their own stored text; nothing here rewrites them.
+// CHANGING THE WORDING OR A FEE: bump MERCHANT_ORDER_FORM_VERSION. A stored record
+// names its version and holds its own text; nothing here rewrites old records.
 //
 // LEAD GEN rows describe what lib/pricing/native-order.ts actually charges:
 //   - only Marketplace-sourced orders pay it (1P link orders are 0%);
@@ -20,9 +19,9 @@
 
 import { DEFAULT_LEAD_GEN_ONE_PCT, DEFAULT_LEAD_GEN_TWO_PCT } from '../pricing/native-order-defaults'
 
-export const MERCHANT_ORDER_FORM_VERSION = '2026-12-07'
+export const MERCHANT_ORDER_FORM_VERSION = '2026-12-07.2'
 
-/** Which document versions a new partner accepts. Terms/Privacy are versioned by their
+/** Terms/Privacy versions recorded when a new partner ticks the Terms box. Versioned by their
  *  page label plus the deployed commit (their full text is the page at that commit). */
 export const TERMS_VERSION_LABEL = 'Updated June 2026'
 export const PRIVACY_VERSION_LABEL = 'Effective October 2026'
@@ -109,18 +108,11 @@ export function renderMerchantOrderForm(r: OrderFormRates): RenderedOrderForm {
         },
       },
       {
-        heading: 'Contract Term',
+        heading: 'Term',
         bullets: [
-          'Start Date: The date Merchant completes self-service onboarding and checks the acceptance box below (the "Effective Date").',
+          'Start Date: The date Merchant completes self-service onboarding.',
           'Initial Term: Month-to-month (no minimum commitment).',
-          "Pricing Lock: All fees listed above are fixed and will not increase without at least 30 days' prior written notice and Merchant's express written consent.",
-        ],
-      },
-      {
-        heading: 'Electronic Acceptance',
-        paragraphs: [
-          'By completing the Disco Cater onboarding flow and checking the acceptance box, Merchant agrees to and accepts this Order Form and the Disco Cater Merchant Agreement Terms and Conditions.',
-          'This Order Form is entered into between Merchant and FamilyMeal Concepts Inc. (d/b/a Disco Cater), a Delaware corporation. Questions? Contact us at support@discocater.com.',
+          "Pricing Changes: Disco Cater may change the fees listed above with at least 30 days' prior written notice to Merchant. If Merchant does not accept a change, Merchant may stop using the Disco Cater Platform before the change takes effect.",
         ],
       },
     ],
@@ -151,20 +143,23 @@ export function sameRates(a: OrderFormRates, b: OrderFormRates): boolean {
   return (Object.keys(STANDARD_ORDER_FORM_RATES) as (keyof OrderFormRates)[]).every(k => Number(a[k]) === Number(b[k]))
 }
 
-/** What the browser sends to /complete for the acceptance. */
-export interface OrderFormAcceptancePayload {
+/** What the browser sends to /complete: the Order Form version + rates the Marketplace
+ *  step showed (with its link), and when. Nothing is ticked or signed for it. */
+export interface OrderFormShownPayload {
   version: string
   rates: OrderFormRates
-  /** ISO time the merchant ticked the box (client clock; the server's time is the record). */
-  acceptedAt: string
+  /** ISO time the Marketplace step was shown (browser clock; the server's time is the record). */
+  shownAt: string
 }
 
-/** Server-side check of a submitted acceptance. Returns the reason it is refused, or null. */
-export function orderFormAcceptanceProblem(p: unknown): string | null {
+/** Whether a submitted "shown" payload is the current form at the standard rates — the only
+ *  case the server can store the exact text for. Returns the reason it is not, or null.
+ *  Never refuses onboarding: /complete just records no Order Form row when this fails. */
+export function orderFormShownProblem(p: unknown): string | null {
   if (!p || typeof p !== 'object') return 'missing'
-  const a = p as Partial<OrderFormAcceptancePayload>
+  const a = p as Partial<OrderFormShownPayload>
   if (a.version !== MERCHANT_ORDER_FORM_VERSION) return 'stale-version'
   if (!a.rates || typeof a.rates !== 'object' || !sameRates(a.rates as OrderFormRates, STANDARD_ORDER_FORM_RATES)) return 'rates-mismatch'
-  if (typeof a.acceptedAt !== 'string' || Number.isNaN(Date.parse(a.acceptedAt))) return 'no-time'
+  if (typeof a.shownAt !== 'string' || Number.isNaN(Date.parse(a.shownAt))) return 'no-time'
   return null
 }

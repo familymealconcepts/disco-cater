@@ -1,8 +1,9 @@
 -- 012_disco_merchant_agreements.sql
--- Peter, 2026-12-07: the become-a-partner flow records what each new merchant accepted —
--- the Merchant Order Form (with the rates shown), the Terms and the Privacy Policy — so it
--- can be produced later for a specific restaurant. Before this, the Terms checkbox only
--- enabled the Continue button and nothing was stored.
+-- Peter, 2026-12-07: a background record of each new merchant's onboarding — the Terms and
+-- Privacy Policy they accepted (the step-3 checkbox) and the Merchant Order Form version and
+-- rates the Marketplace step showed them (linked, nothing to tick) — so it can be produced
+-- later for a specific restaurant. Before this, nothing about the Terms checkbox was stored.
+-- Locations added later by copying one get no rows: the original's record covers them.
 --
 -- APPEND-ONLY. One row per document accepted per restaurant. Never updated or deleted:
 -- a later version is a new row. Future onboardings only; nothing is backfilled.
@@ -14,9 +15,10 @@
 --   content_sha256    hash of content_text
 --   rates             order form only: the rates shown, as structured data
 --   configured_rates  the restaurant's lead-gen settings at the moment of acceptance
---   joined_marketplace the merchant's marketplace choice in the same onboarding
---   accepted_at       server time of the acceptance (the record)
---   client_accepted_at when the box was ticked, by the merchant's browser clock
+--   joined_marketplace the Marketplace step's choice: Join Marketplace (true) / Skip for now (false)
+--   accepted_at       server time onboarding completed (the record)
+--   client_accepted_at browser clock: terms = when the box was ticked; order form = when the
+--                     Marketplace step was shown
 
 CREATE TABLE IF NOT EXISTS disco_merchant_agreements (
   id                  BIGSERIAL PRIMARY KEY,
