@@ -526,6 +526,31 @@ export interface CustomerOrderCancellationParams {
   wasCharged?: boolean
   /** This refund's currency amount, only when something HAS already been returned. */
   refundedAmount?: number
+  /**
+   * The restaurant's notification recipients (resolveRestaurantNotificationEmails,
+   * the same list its new-order notices go to). Each gets the identical email as
+   * its own message, sent alongside the customer's. The customer's send keeps its
+   * BCCs; the copies carry none, and any address that already receives the
+   * customer's message (the customer, or a BCC) is skipped, so nobody gets it twice.
+   */
+  restaurantRecipients?: string[]
+}
+
+const CANCELLATION_SUBJECT = 'Your Disco Cater order has been canceled'
+const STANDING_COPY_ADDRESSES = ['kealoha@discocater.com', 'noreply@familymeal.com']
+
+/** The restaurant addresses still to send to: de-duplicated, lowercased, and
+ *  without the customer or anyone already copied on the customer's message. */
+export function restaurantCopyRecipients(customerEmail: string, restaurantRecipients: string[] | undefined): string[] {
+  const already = new Set([customerEmail.trim().toLowerCase(), ...STANDING_COPY_ADDRESSES])
+  const out: string[] = []
+  for (const raw of restaurantRecipients || []) {
+    const e = String(raw || '').trim().toLowerCase()
+    if (!e || already.has(e)) continue
+    already.add(e)
+    out.push(e)
+  }
+  return out
 }
 
 export async function sendCustomerOrderCancellation(
@@ -560,11 +585,21 @@ ${moneyLine}
 <p>Please reach out if you have any questions.</p>
 <p style="margin-top:28px;">${escapeHtml(p.businessName)}${phone ? ` - ${escapeHtml(phone)}` : ''}</p>
 `
-    return await sendEmail({ orderNumber: p.orderNumber,
-      to: p.to,
-      subject: 'Your Disco Cater order has been canceled',
-      html: layout(content),
+    const html = layout(content)
+    const copies = restaurantCopyRecipients(p.to, p.restaurantRecipients)
+    const [customer, ...restaurant] = await Promise.all([
+      sendEmail({ orderNumber: p.orderNumber, to: p.to, subject: CANCELLATION_SUBJECT, html }),
+      ...copies.map(to => sendEmail({
+        orderNumber: p.orderNumber, to, subject: CANCELLATION_SUBJECT, html,
+        skipStandingBcc: true, skipOrdersBcc: true,
+      }).catch(err => ({ success: false, error: err instanceof Error ? err.message : String(err) }))),
+    ])
+    restaurant.forEach((r, i) => {
+      if (!r.success) console.error('[email/notifications] cancellation copy to restaurant failed:', p.orderNumber, copies[i], r.error ?? '')
     })
+    // The result is the customer's send, as before: a restaurant copy failing is logged,
+    // never reported as the customer's email failing.
+    return { success: customer.success }
   } catch (err) {
     console.error('[email/notifications] sendCustomerOrderCancellation failed:', err instanceof Error ? err.message : err)
     return { success: false }

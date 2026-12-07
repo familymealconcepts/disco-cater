@@ -12,6 +12,7 @@
 // behaviour for free instead of re-deriving it.
 import { sql } from '../db'
 import { sendCustomerOrderCancellation } from '../email/notifications'
+import { resolveRestaurantNotificationEmails } from '../order-notifications'
 
 export interface CancellationEmailResult {
   sent: boolean
@@ -28,6 +29,7 @@ interface Row {
   customer_last_name: string | null
   restaurant_reference: string | null
   restaurant_name: string | null
+  restaurant_email: string | null
   cache_name: string | null
   cache_phone: string | null
   refund: string | null
@@ -90,7 +92,7 @@ export async function sendOrderCancellationEmail(
     const rows = (await sql`
       SELECT o.reference, o.order_number, o.fm_order_reference,
              o.customer_email, o.customer_first_name, o.customer_last_name,
-             o.restaurant_reference, o.restaurant_name,
+             o.restaurant_reference, o.restaurant_name, o.restaurant_email,
              rc.name AS cache_name, rc.phone AS cache_phone,
              o.refund::text AS refund,
              EXISTS (
@@ -112,8 +114,16 @@ export async function sendOrderCancellationEmail(
     if (!(await claimCancellationEmail(o.reference, source))) return { sent: false, reason: 'already-sent' }
 
     const refunded = Number(o.refund) || 0
+    // The restaurant gets the same email, at the same moment, at the addresses its
+    // new-order notices go to. A lookup failure costs only the restaurant's copy.
+    const restaurantRecipients = await resolveRestaurantNotificationEmails(o.restaurant_reference, o.restaurant_email)
+      .catch(err => {
+        console.error('[cancellation-email] restaurant recipients lookup failed (customer email still sent):', err instanceof Error ? err.message : err)
+        return [] as string[]
+      })
     const res = await sendCustomerOrderCancellation({
       to: o.customer_email,
+      restaurantRecipients,
       firstName: o.customer_first_name || undefined,
       lastName: o.customer_last_name || undefined,
       orderNumber: o.order_number ?? undefined,

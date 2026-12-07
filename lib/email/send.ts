@@ -50,6 +50,12 @@ export interface SendEmailParams {
    *  copy by accident. Does NOT affect params.bcc, which a caller sets
    *  explicitly and presumably means. */
   skipStandingBcc?: boolean
+  /** Skip the noreply@familymeal.com copy (ORDERS_BCC) for THIS send only.
+   *
+   *  For an extra copy of a message that already went out with its BCCs — the
+   *  restaurant's copies of a customer's cancellation email — so that inbox gets
+   *  the message once, not once per recipient. Pair it with skipStandingBcc. */
+  skipOrdersBcc?: boolean
   /** Mailgun `o:tag` values for THIS send.
    *
    *  Tags are how a bulk campaign is aggregated downstream: mg.familymeal.com's
@@ -240,7 +246,7 @@ export async function sendEmail(params: SendEmailParams): Promise<SendResult> {
     const from = params.from || DEFAULT_FROM
     const bccList = Array.from(new Set([
       ...(params.bcc ? [params.bcc] : []),
-      ...(from.includes('orders@discocater.com') ? [ORDERS_BCC] : []),
+      ...(from.includes('orders@discocater.com') && !params.skipOrdersBcc ? [ORDERS_BCC] : []),
       ...(params.skipStandingBcc ? [] : [KEALOHA_BCC]),
     ]))
     const replyTo = params.replyTo || DEFAULT_REPLY_TO
