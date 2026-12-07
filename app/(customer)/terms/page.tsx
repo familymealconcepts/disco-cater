@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import LegalShell from '../_legal/LegalShell'
+// The label is also the version recorded when a new partner accepts (lib/legal/merchant-order-form.ts).
+import { TERMS_VERSION_LABEL } from '../../../lib/legal/merchant-order-form'
 
 export const metadata: Metadata = {
   title: 'Merchant Agreement Terms & Conditions — Disco Cater',
@@ -16,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalShell title="Merchant Agreement Terms & Conditions" updated="Updated June 2026">
+    <LegalShell title="Merchant Agreement Terms & Conditions" updated={TERMS_VERSION_LABEL}>
       <div className="warn">
         IF MERCHANT DOES NOT AGREE WITH THESE TERMS AND CONDITIONS, MERCHANT MAY NOT USE, AND/OR SHALL
         CEASE USING, ANY DISCO CATER SERVICES OR SOFTWARE.

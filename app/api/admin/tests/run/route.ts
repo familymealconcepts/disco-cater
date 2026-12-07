@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { MERCHANT_ORDER_FORM_VERSION, STANDARD_ORDER_FORM_RATES } from '../../../../../lib/legal/merchant-order-form'
 import Stripe from 'stripe'
 import { getAdminRole } from '../../../../../lib/admin-auth'
 import { sql, runMigrations, runDiscoOrderMigrations } from '../../../../../lib/db'
@@ -110,6 +111,11 @@ async function testOnboarding(origin: string): Promise<TestResult> {
       restaurantName: name, email, phone: '5551234567', zip: '10001',
       joinedMarketplace: false, deliveryEnabled: false, stripeConnected: false,
       restaurantReference: ref, agreedToPricing: true, agreedToDelivery: false,
+      // /complete refuses without the Merchant Order Form + Terms acceptance a real partner sends.
+      agreements: {
+        termsAcceptedAt: new Date().toISOString(),
+        orderForm: { version: MERCHANT_ORDER_FORM_VERSION, rates: STANDARD_ORDER_FORM_RATES, acceptedAt: new Date().toISOString() },
+      },
     },
   })
   steps.push({ name: 'Complete onboarding (Slack + team email)', status: cp.ok ? 'passed' : 'failed', detail: cp.ok ? 'partner-signup notification fired' : errOf(cp) })

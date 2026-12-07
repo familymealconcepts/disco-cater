@@ -29,8 +29,9 @@ const PAID_STATUSES = ['DUE', 'COMPLETED', 'PAID', 'PARTIAL_REFUND', 'REFUND'] a
 
 // FM default lead-gen rates (whole-number percents), used when an override row has
 // no explicit rate. Mirrors FM Restaurant.leadGenOne/leadGenTwo defaults (15 / 5).
-export const DEFAULT_LEAD_GEN_ONE_PCT = 15
-export const DEFAULT_LEAD_GEN_TWO_PCT = 5
+// The values live in ./native-order-defaults (client-safe, shown on the Merchant Order Form).
+import { DEFAULT_LEAD_GEN_ONE_PCT, DEFAULT_LEAD_GEN_TWO_PCT } from './native-order-defaults'
+export { DEFAULT_LEAD_GEN_ONE_PCT, DEFAULT_LEAD_GEN_TWO_PCT }
 
 export interface NativeLeadGenRates { oneRatePct: number; twoRatePct: number }
 

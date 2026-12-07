@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import LegalShell from '../_legal/LegalShell'
+// The label is also the version recorded when a new partner accepts (lib/legal/merchant-order-form.ts).
+import { PRIVACY_VERSION_LABEL } from '../../../lib/legal/merchant-order-form'
 
 export const metadata: Metadata = {
   title: 'Privacy Policy — Disco Cater',
@@ -10,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalShell title="Privacy Policy" updated="Effective October 2026">
+    <LegalShell title="Privacy Policy" updated={PRIVACY_VERSION_LABEL}>
       <p className="intro">
         This Privacy Policy describes how FamilyMeal Concepts Inc. (d/b/a Disco Cater) (&ldquo;Disco
         Cater,&rdquo; &ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;) collects, uses, shares, and
