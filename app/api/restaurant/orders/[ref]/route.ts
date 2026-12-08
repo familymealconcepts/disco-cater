@@ -9,6 +9,7 @@ import { editRefundedFor, refundableAmount } from '../../../../../lib/order/refu
 import { refundStripeFeeTotals } from '../../../../../lib/order/refund-stripe-fee'
 import { loadCurrentBreakdown } from '../../../../../lib/order/current-breakdown'
 import { loadMoneyLocation, moneyLocationNote } from '../../../../../lib/order/money-location'
+import { orderTimeLabel } from '../../../../../lib/order/order-time-label'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -51,6 +52,7 @@ interface DiscoFull {
   order_date: string
   order_time: string
   order_drop_off_time: string | null
+  delivery_time_window: string | null
   subtotal: string | null
   total: string | null
   fee: string | null
@@ -109,7 +111,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ref
     const rows = (await sql`
       SELECT id, reference, fm_order_reference, order_number, order_status, order_type, delivery_type,
              source_of_order, restaurant_reference, restaurant_name, customer_email, customer_first_name, customer_last_name, customer_phone,
-             to_char(order_date,'YYYY-MM-DD') AS order_date, order_time::text AS order_time, order_drop_off_time::text AS order_drop_off_time,
+             to_char(order_date,'YYYY-MM-DD') AS order_date, order_time::text AS order_time, order_drop_off_time::text AS order_drop_off_time, delivery_time_window,
              subtotal, total, fee, tips, refund, note,
              delivery_address_line1, delivery_address_line2, delivery_city, delivery_state, delivery_zip, delivery_instructions, tax_exempt_id, tax_exempt_state,
              created_at, placed_at, persons, company_name
@@ -176,6 +178,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ref
   base.deliveryType = d.delivery_type || base.deliveryType || ''
   base.orderDate = String(d.order_date).slice(0, 10) // YYYY-MM-DD (drawer expects ISO)
   base.orderTime = d.order_time
+  // The time as the confirmation email and the PDF show it (a delivery window,
+  // or the exact time); the drawer prints this. See lib/order/order-time-label.ts.
+  {
+    const label = await orderTimeLabel(d)
+    if (label) base.orderTimeLabel = label
+  }
   if (d.order_drop_off_time) base.orderDropOffTime = d.order_drop_off_time
   base.firstName = d.customer_first_name || base.firstName || ''
   base.lastName = d.customer_last_name || base.lastName || ''

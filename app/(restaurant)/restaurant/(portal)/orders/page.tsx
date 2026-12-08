@@ -65,6 +65,8 @@ interface Order {
   moneyLocationNote?: string | null
   orderDate: string
   orderTime: string
+  /** Detail route only: the time as the email and PDF print it (a delivery window, or the exact time). */
+  orderTimeLabel?: string
   orderCreatedDate: string
   restaurantTimezone: string
   persons?: number
@@ -965,7 +967,7 @@ export function OrderDrawer({ orderRef, onClose, onOrderUpdated }: { orderRef: s
             <div style={{ marginBottom: 18 }}>
               <div style={{ fontSize: 14, fontWeight: 700, color: DARK, lineHeight: 1.5 }}>
                 Disco Cater Order #{order.orderNumber}{getOrderSourceBadge(order.sourceoforder || '')} ({fmt(totals.total)}) {fmtDate(order.orderDate)}
-                {order.orderTime && <>, {fmtTime(order.orderTime)}</>}
+                {order.orderTime && <>, {order.orderTimeLabel || fmtTime(order.orderTime)}</>}
                 {customerFull && <> for {customerFull}</>}
               </div>
               {order.moneyLocationNote && (
@@ -999,7 +1001,10 @@ export function OrderDrawer({ orderRef, onClose, onOrderUpdated }: { orderRef: s
             {/* ORDER DETAILS table — store info */}
             <SectionHeader>Order Details</SectionHeader>
             <DetailRow label="Date" value={fmtDate(order.orderDate)} />
-            <DetailRow label="Time" value={fmtTime(order.orderTime)} />
+            {/* The delivery window, as the confirmation email and the PDF show it
+                (orderTimeLabel, set by GET /api/restaurant/orders/[ref]). Ready By
+                below stays a single time: it is the kitchen deadline, as on the PDF. */}
+            <DetailRow label="Time" value={order.orderTimeLabel || fmtTime(order.orderTime)} />
             {(order.refund ?? 0) > 0 && <DetailRow label="Refund Amount" value={`-${fmt(order.refund ?? 0)}`} valueColor="#E53935" />}
             {/* The restaurant bears the Stripe fee on a refund (lib/order/refund-stripe-fee.ts). */}
             {(order.refundStripeFee ?? 0) > 0 && <DetailRow label="Stripe fee on refund (from your payout)" value={`-${fmt(order.refundStripeFee ?? 0)}`} valueColor="#E53935" />}
