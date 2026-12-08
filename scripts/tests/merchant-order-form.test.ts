@@ -16,7 +16,7 @@ import {
   MERCHANT_ORDER_FORM_VERSION, STANDARD_ORDER_FORM_RATES, orderFormShownProblem,
   orderFormPlainText, renderMerchantOrderForm,
 } from '../../lib/legal/merchant-order-form'
-import { DEFAULT_LEAD_GEN_ONE_PCT, DEFAULT_LEAD_GEN_TWO_PCT } from '../../lib/pricing/native-order-defaults'
+import { DEFAULT_LEAD_GEN_ONE_PCT, DEFAULT_LEAD_GEN_TWO_PCT, CONVENIENCE_FEE_PCT } from '../../lib/pricing/native-order-defaults'
 
 let passed = 0
 const failures: string[] = []
@@ -41,8 +41,9 @@ check("rates shown are checkout's: Lead Gen 1 15.00%, Lead Gen 2 5.00%", () => {
   ok(/from '\.\/native-order-defaults'/.test(checkout), 'checkout must take its defaults from native-order-defaults (one copy)')
   ok(!/DEFAULT_LEAD_GEN_(ONE|TWO)_PCT\s*=\s*\d/.test(checkout), 'no second literal copy of the defaults in checkout')
 })
-check("convenience fee is checkout's (familyMealPct: 3)", () => {
-  ok(/familyMealPct: 3,/.test(checkout), `checkout's convenience fee changed — ${CHANGE}`)
+check("convenience fee is checkout's (familyMealPct: CONVENIENCE_FEE_PCT = 3)", () => {
+  // The form text reads the same constant, but a change still needs a version bump.
+  ok(/familyMealPct: CONVENIENCE_FEE_PCT,/.test(checkout) && CONVENIENCE_FEE_PCT === 3, `checkout's convenience fee changed — ${CHANGE}`)
   eq(row('Disco Cater Convenience Fee').rate, '3.00%*', 'convenience'); eq(row('Disco Cater Convenience Fee').paidBy, 'Customer', 'payer')
 })
 check('Lead Gen is per Merchant LOCATION, as countPriorPaidOrders charges it', () => {

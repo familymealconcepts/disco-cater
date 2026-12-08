@@ -41,7 +41,7 @@ export default function LegalShell({ title, updated, children }: { title: string
         {children}
       </main>
       <footer className="legal-footer">
-        <a href="/become-a-partner">For Restaurants</a>
+        <a href="/for-restaurants">For Restaurants</a>
         <span>·</span>
         <a href="/privacy">Privacy Policy</a>
         <span>·</span>

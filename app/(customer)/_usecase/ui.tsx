@@ -157,7 +157,7 @@ function Footer() {
         ))}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 24, flexWrap: 'wrap' }}>
-        <a href="/become-a-partner" style={{ fontSize: 13, color: '#6466E8' }}>For Restaurants</a>
+        <a href="/for-restaurants" style={{ fontSize: 13, color: '#6466E8' }}>For Restaurants</a>
         <span style={{ fontSize: 13, color: '#ddd' }}>·</span>
         <a href="/privacy" style={{ fontSize: 13, color: '#727272' }}>Privacy Policy</a>
         <span style={{ fontSize: 13, color: '#ddd' }}>·</span>

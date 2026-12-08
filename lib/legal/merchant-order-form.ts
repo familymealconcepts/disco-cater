@@ -17,7 +17,7 @@
 //     multi-location merchant's customer is new at each location separately.
 // If that logic changes, this text must change with it (and the version).
 
-import { DEFAULT_LEAD_GEN_ONE_PCT, DEFAULT_LEAD_GEN_TWO_PCT } from '../pricing/native-order-defaults'
+import { DEFAULT_LEAD_GEN_ONE_PCT, DEFAULT_LEAD_GEN_TWO_PCT, CONVENIENCE_FEE_PCT, CARD_PROCESSING_PCT, CARD_PROCESSING_FLAT } from '../pricing/native-order-defaults'
 
 export const MERCHANT_ORDER_FORM_VERSION = '2026-12-07.2'
 
@@ -48,11 +48,11 @@ export interface OrderFormRates {
 export const STANDARD_ORDER_FORM_RATES: OrderFormRates = {
   leadGenOnePct: DEFAULT_LEAD_GEN_ONE_PCT,
   leadGenTwoPct: DEFAULT_LEAD_GEN_TWO_PCT,
-  convenienceFeePct: 3,
+  convenienceFeePct: CONVENIENCE_FEE_PCT,
   thirdPartyDeliveryPct: 15,
   thirdPartyDeliveryCap: 85,
-  stripePct: 2.9,
-  stripeFlat: 0.3,
+  stripePct: CARD_PROCESSING_PCT,
+  stripeFlat: CARD_PROCESSING_FLAT,
   monthlySubscription: 0,
 }
 

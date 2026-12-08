@@ -30,7 +30,7 @@ const PAID_STATUSES = ['DUE', 'COMPLETED', 'PAID', 'PARTIAL_REFUND', 'REFUND'] a
 // FM default lead-gen rates (whole-number percents), used when an override row has
 // no explicit rate. Mirrors FM Restaurant.leadGenOne/leadGenTwo defaults (15 / 5).
 // The values live in ./native-order-defaults (client-safe, shown on the Merchant Order Form).
-import { DEFAULT_LEAD_GEN_ONE_PCT, DEFAULT_LEAD_GEN_TWO_PCT } from './native-order-defaults'
+import { DEFAULT_LEAD_GEN_ONE_PCT, DEFAULT_LEAD_GEN_TWO_PCT, CONVENIENCE_FEE_PCT, CARD_PROCESSING_PCT, CARD_PROCESSING_FLAT } from './native-order-defaults'
 export { DEFAULT_LEAD_GEN_ONE_PCT, DEFAULT_LEAD_GEN_TWO_PCT }
 
 export interface NativeLeadGenRates { oneRatePct: number; twoRatePct: number }
@@ -135,9 +135,9 @@ export async function loadNativePricingConfig(
       fixedAmount: tax.otherSalesTax?.fixedAmount ?? 0,
       applies: !!opts?.orderType && otherTypes.includes(opts.orderType),
     },
-    familyMealPct: 3,
-    stripePct: 2.9,
-    stripeFlat: 0.30,
+    familyMealPct: CONVENIENCE_FEE_PCT,
+    stripePct: CARD_PROCESSING_PCT,
+    stripeFlat: CARD_PROCESSING_FLAT,
   }
   return { cfg, rates, taxReliable }
 }
