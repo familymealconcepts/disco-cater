@@ -54,13 +54,11 @@ export async function repriceCartFromMenu(restaurantReference: string, items: Na
   }
 
   const menuRows = (await sql`
-    SELECT i.reference::text AS reference, i.name, i.price::float8 AS price, i.visible,
-           COALESCE(c.visible, true) AS category_visible
+    SELECT i.reference::text AS reference, i.name, i.price::float8 AS price, i.visible
       FROM disco_menu_items i
-      LEFT JOIN disco_menu_categories c ON c.reference = i.category_reference
      WHERE i.restaurant_reference::text = ${restaurantReference}
        AND i.reference::text = ANY(${refs})
-  `) as Array<{ reference: string; name: string; price: number; visible: boolean; category_visible: boolean }>
+  `) as Array<{ reference: string; name: string; price: number; visible: boolean }>
   const byRef = new Map(menuRows.map(r => [r.reference, r]))
 
   // Every modifier reachable from these items, with the item it hangs off.
@@ -86,7 +84,8 @@ export async function repriceCartFromMenu(restaurantReference: string, items: Na
     if (!menu) {
       return { ok: false, status: 409, error: `“${it.name}” is no longer on this restaurant's menu. Please refresh the menu and rebuild your order.` }
     }
-    if (!menu.visible || !menu.category_visible) {
+    // Sections are always visible (Peter, 2026-12-09): only the item's own flag counts.
+    if (!menu.visible) {
       return { ok: false, status: 409, error: `“${menu.name}” is not currently available. Please refresh the menu and rebuild your order.` }
     }
 

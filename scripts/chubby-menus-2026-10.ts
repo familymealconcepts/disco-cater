@@ -205,8 +205,8 @@ export async function menus(apply: boolean, argv: string[]) {
     const catRefs = new Map<string, string>()
     for (const c of [...new Set(plan.map(p => p.category))]) {
       const [cat] = (await sql`
-        INSERT INTO disco_menu_categories (restaurant_reference, menu_reference, name, position, visible)
-        VALUES (${r.ref}::uuid, ${m.reference}::uuid, ${c}, ${catRefs.size}, true) RETURNING reference`) as Array<{ reference: string }>
+        INSERT INTO disco_menu_categories (restaurant_reference, menu_reference, name, position)
+        VALUES (${r.ref}::uuid, ${m.reference}::uuid, ${c}, ${catRefs.size}) RETURNING reference`) as Array<{ reference: string }>
       catRefs.set(c, cat.reference)
     }
     const pos = new Map<string, number>()

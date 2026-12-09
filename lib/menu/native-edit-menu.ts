@@ -86,7 +86,7 @@ export interface NativeMenuSection { menu: { reference: string; name: string; po
  * Menus → categories → items → modifier groups for a native restaurant.
  *
  * Mirrors the customer page's filters exactly, because the whole point is that
- * staff see what the customer sees: only visible menus/categories/items, only
+ * staff see what the customer sees: only visible menus and items (sections are always visible), only
  * ENABLED group attachments, and only groups and modifiers that are both
  * non-archived and visible.
  *
@@ -138,7 +138,7 @@ export async function loadNativeEditMenu(restaurantRef: string): Promise<NativeM
 
   const cats = (await sql`
     SELECT reference, name, description, menu_reference FROM disco_menu_categories
-    WHERE restaurant_reference = ${restaurantRef}::uuid AND visible = true
+    WHERE restaurant_reference = ${restaurantRef}::uuid
     ORDER BY position, name
   `.catch(() => [])) as { reference: string; name: string; description: string | null; menu_reference: string | null }[]
 

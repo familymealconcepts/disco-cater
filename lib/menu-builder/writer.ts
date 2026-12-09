@@ -102,8 +102,8 @@ function contentStmts(rest: string, menuRef: string, spec: MenuSpec, img: ImageR
   const out: Stmt[] = []
   spec.categories.forEach((c, ci) => {
     const cr = randomUUID()
-    out.push(sql`INSERT INTO disco_menu_categories (reference, restaurant_reference, menu_reference, name, description, position, visible)
-                 VALUES (${cr}::uuid, ${rest}::uuid, ${menuRef}::uuid, ${c.name}, ${c.description}, ${ci}, true)`)
+    out.push(sql`INSERT INTO disco_menu_categories (reference, restaurant_reference, menu_reference, name, description, position)
+                 VALUES (${cr}::uuid, ${rest}::uuid, ${menuRef}::uuid, ${c.name}, ${c.description}, ${ci})`)
     c.items.forEach((it, ii) => out.push(...itemInsertStmts(rest, spec.name, cr, it, ii, img)))
   })
   return out
@@ -363,8 +363,8 @@ export async function applyPlan(session: SessionRow, plan: LocationPlan): Promis
       stmts.push(sql`UPDATE disco_menu_categories SET name = ${c.name}, description = ${c.description}, position = ${ci}, updated_at = NOW() WHERE reference = ${cr}::uuid`)
     } else {
       cr = randomUUID()
-      stmts.push(sql`INSERT INTO disco_menu_categories (reference, restaurant_reference, menu_reference, name, description, position, visible)
-                     VALUES (${cr}::uuid, ${rest}::uuid, ${plan.menuRef}::uuid, ${c.name}, ${c.description}, ${ci}, true)`)
+      stmts.push(sql`INSERT INTO disco_menu_categories (reference, restaurant_reference, menu_reference, name, description, position)
+                     VALUES (${cr}::uuid, ${rest}::uuid, ${plan.menuRef}::uuid, ${c.name}, ${c.description}, ${ci})`)
     }
     c.items.forEach((it, ii) => {
       const old = it.ref ? bItems.get(it.ref) : undefined

@@ -503,7 +503,10 @@ async function loadDiscoNativeRestaurant(slug: string) {
     // every cold native render.
     const cats = (await withDiscoTables(() => sql`
       SELECT reference, name, description, menu_reference FROM disco_menu_categories
-      WHERE restaurant_reference = ${r.restaurant_reference}::uuid AND visible = true
+      WHERE restaurant_reference = ${r.restaurant_reference}::uuid
+      -- No visibility filter: sections are always visible (Peter, 2026-12-09). Only
+      -- menus and items can be hidden; a section with no visible items shows nothing
+      -- because RestaurantClient drops categories with no items to show.
       -- position, NAME to match the portal. The portal orders every one of these
       -- lists by (position, name); this read used (position, id), so two rows
       -- sharing a position could render in a different order here than the

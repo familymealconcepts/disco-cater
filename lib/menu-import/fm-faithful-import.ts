@@ -493,9 +493,9 @@ export async function importFmMenuFaithfully(fmRef: string, opts?: { targetRef?:
   // Ranch Market converted with 1,862 items where FM had 1,112 — 776 hidden copies
   // spread across menus they never belonged to (re-synced 2026-11-09).
   //
-  // A category FM has hidden is skipped with its items, as before: Disco's
-  // customer read filters hidden categories, but nothing else would stop an item
-  // in one from being priced at checkout. An item whose category is on none of
+  // A category FM has hidden is skipped with its items, as before. Disco has no
+  // hidden sections (Peter, 2026-12-09: sections are always visible), so importing
+  // one would publish items FM keeps off its storefront. An item whose category is on none of
   // the restaurant's menus is not placed anywhere and is named in unplacedItems.
   const catToMenu = new Map<string, { discoMenu: string; name: string; description: string | null; position: number; visible: boolean }>()
   for (const m of fmMenus) {

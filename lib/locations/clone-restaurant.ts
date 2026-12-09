@@ -24,8 +24,8 @@ export async function cloneDiscoRestaurantMenus(sourceRef: string, newRef: strin
     const nr = randomUUID(); catMap.set(c.reference as string, nr)
     const newMenuRef = c.menu_reference ? menuMap.get(c.menu_reference as string) ?? null : null
     await sql`
-      INSERT INTO disco_menu_categories (reference, restaurant_reference, menu_reference, name, description, position, visible)
-      VALUES (${nr}::uuid, ${newRef}::uuid, ${newMenuRef}::uuid, ${c.name}, ${c.description}, ${c.position}, ${c.visible})`
+      INSERT INTO disco_menu_categories (reference, restaurant_reference, menu_reference, name, description, position)
+      VALUES (${nr}::uuid, ${newRef}::uuid, ${newMenuRef}::uuid, ${c.name}, ${c.description}, ${c.position})`
   }
 
   // 3. Items (remap category_reference). Migrated first: the INSERT names show_remaining_count.

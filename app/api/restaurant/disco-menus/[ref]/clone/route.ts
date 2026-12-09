@@ -77,8 +77,8 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ re
       let cname = `${c.name} (Copy)`.slice(0, 200)
       for (let i = 2; i < 100 && (await catNameTaken(cname)); i++) cname = `${c.name} (Copy ${i})`.slice(0, 200)
       const ins = (await sql`
-        INSERT INTO disco_menu_categories (restaurant_reference, menu_reference, name, description, position, visible)
-        VALUES (${scope}::uuid, ${newMenuRef}::uuid, ${cname}, ${c.description}, ${c.position ?? 0}, ${c.visible ?? true})
+        INSERT INTO disco_menu_categories (restaurant_reference, menu_reference, name, description, position)
+        VALUES (${scope}::uuid, ${newMenuRef}::uuid, ${cname}, ${c.description}, ${c.position ?? 0})
         RETURNING reference
       `) as { reference: string }[]
       catMap.set(c.reference, ins[0].reference)

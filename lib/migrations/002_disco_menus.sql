@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS disco_menu_categories (
   name VARCHAR(255) NOT NULL,
   description TEXT,
   position INTEGER DEFAULT 0,
-  visible BOOLEAN DEFAULT true,
+  -- No visible column: sections are always visible (Peter, 2026-12-09; dropped by 014).
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );

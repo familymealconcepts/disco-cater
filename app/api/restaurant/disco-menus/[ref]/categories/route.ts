@@ -26,7 +26,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ref
   await runDiscoMenuMigrations()
   if (!(await ownsMenu(ref))) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const categories = (await sql`
-    SELECT reference, name, description, position, visible
+    SELECT reference, name, description, position
     FROM disco_menu_categories WHERE menu_reference = ${ref}::uuid
     ORDER BY position, name
   `) as Record<string, unknown>[]

@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
   try {
     await runDiscoMenuMigrations()
     const categories = (await sql`
-      SELECT reference, restaurant_reference, name, description, position, visible, created_at, updated_at
+      SELECT reference, restaurant_reference, name, description, position, created_at, updated_at
       FROM disco_menu_categories
       WHERE restaurant_reference = ${restaurantRef}::uuid
       ORDER BY position, name
