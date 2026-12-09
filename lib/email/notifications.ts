@@ -448,7 +448,7 @@ ${anyQuestions(p)}
       // driver rather than anything they can act on. customerFulfillmentLabel
       // collapses both delivery flavours to "Delivery"; the restaurant's own
       // reminder below still carries the operational label.
-      subject: `REMINDER: Your ${customerFulfillmentLabel(p.orderService)} Order will be ready on: ${p.orderDate} at ${p.orderTime} for ${[p.firstName, p.lastName].filter(Boolean).join(' ')}`.trim(),
+      subject: `REMINDER: Your ${customerFulfillmentLabel(p.orderService)} Order will be ready on ${p.orderDate} at ${p.orderTime} for ${[p.firstName, p.lastName].filter(Boolean).join(' ')}`.trim(),
       html: layout(content),
     })
   } catch (err) {
@@ -460,7 +460,7 @@ ${anyQuestions(p)}
 // ── 3b. Restaurant/admin order reminder (24h before pickup) ──────────────────
 // Sent to the restaurant notification-email list by the hourly order-reminders
 // cron's second pass. Subject mirrors FM's admin reminder
-// (EmailNotificationServiceImpl:2225 — "REMINDER: Upcoming Order(in 24 hours) …");
+// (EmailNotificationServiceImpl:2225 — "REMINDER: Upcoming Order(in 24 hours) …"; Disco adds the missing space before the parenthesis);
 // body reuses the confirmation fragments (customer contact + line items + totals).
 
 export type RestaurantOrderReminderParams = BaseOrderParams & { to: string }
@@ -492,7 +492,7 @@ ${trackingLine(p.deliveryTrackingUrl, 'restaurant')}
 `
     return await sendEmail({ orderNumber: p.orderNumber,
       to: p.to,
-      subject: `REMINDER: Upcoming Order(in 24 hours) ${p.orderNumber} (${money(p.totalPrice)}) ${p.orderDate}, ${p.orderTime} for ${customerName}`.trim(),
+      subject: `REMINDER: Upcoming Order (in 24 hours) ${p.orderNumber} (${money(p.totalPrice)}) ${p.orderDate}, ${p.orderTime} for ${customerName}`.trim(),
       html: layout(content),
     })
   } catch (err) {
@@ -1040,7 +1040,7 @@ export async function sendOrderEditRefundIssued(params: {
     const content = `
 <p style="margin:0 0 12px 0;">${p.firstName ? `Hi ${escapeHtml(p.firstName)},` : 'Hi,'}</p>
 <p style="margin:0 0 12px 0;">A refund of <strong>${money(p.refundAmount)}</strong> has been issued for your update to order <strong>#${escapeHtml(p.orderNumber)}</strong> with ${escapeHtml(p.businessName)}.</p>
-<p style="margin:0;">Please allow 5-10 business days for the credit to appear on your statement.</p>
+<p style="margin:0;">Please allow 5–10 business days for the credit to appear on your statement.</p>
 `
     return await sendEmail({ orderNumber: p.orderNumber, to: p.to, subject: 'Refund issued for your order | Disco Cater', html: layout(content) })
   } catch (err) {
@@ -1127,7 +1127,7 @@ export async function sendCustomerItemUnavailableRefund(params: {
     const content = `
 <p style="margin:0 0 12px 0;">${p.firstName ? `Hi ${escapeHtml(p.firstName)},` : 'Hi,'}</p>
 <p style="margin:0 0 12px 0;">We're sorry — <strong>${escapeHtml(p.itemName)}</strong> sold out just after you placed order <strong>#${escapeHtml(p.orderNumber)}</strong> with ${escapeHtml(p.businessName)}.</p>
-<p style="margin:0 0 12px 0;">Your order could not be fulfilled, so we've automatically refunded <strong>${money(p.refundAmount)}</strong> in full. Please allow 5-10 business days for the credit to appear on your statement.</p>
+<p style="margin:0 0 12px 0;">Your order could not be fulfilled, so we've automatically refunded <strong>${money(p.refundAmount)}</strong> in full. Please allow 5–10 business days for the credit to appear on your statement.</p>
 <p style="margin:0;">Sorry for the inconvenience — please feel free to place a new order.</p>
 `
     return await sendEmail({ orderNumber: p.orderNumber, to: p.to, subject: `Item unavailable — order #${p.orderNumber} refunded | Disco Cater`, html: layout(content) })
