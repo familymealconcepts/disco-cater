@@ -204,6 +204,18 @@ function normalizeDisplayPrice(raw: string): string {
   return Number.isFinite(n) ? formatPrice(n) : t
 }
 
+// Price + serves line on item cards and the item pop-up. The price is one
+// unbreakable unit ("$6.95 / person" must never split into "$6.95 /" over
+// "person") and never shrinks; the serves text takes whatever width is left
+// and wraps on its own. Cards clamp it to two lines (full text on hover) so a
+// long restaurant phrasing can't grow the card. Baseline alignment keeps the
+// price level with the first line of a wrapped serves text.
+const PRICE_ROW: React.CSSProperties = { display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0 }
+const PRICE_TEXT: React.CSSProperties = { fontSize: 14, fontWeight: 700, color: BLUE, whiteSpace: 'nowrap', flexShrink: 0 }
+const PRICE_SEP: React.CSSProperties = { color: '#ddd', fontSize: 14, flexShrink: 0 }
+const SERVES_TEXT: React.CSSProperties = { fontSize: 12, color: '#727272', minWidth: 0, lineHeight: 1.35, overflowWrap: 'break-word' }
+const SERVES_TEXT_CARD: React.CSSProperties = { ...SERVES_TEXT, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }
+
 function packagePriceLabel(p: { displayPrice?: string | number | null; price: number }): string {
   const dp = p.displayPrice
   if (dp != null && String(dp).trim() !== '') return normalizeDisplayPrice(String(dp))
@@ -2504,9 +2516,9 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                               {pkg.description}
                             </p>
                           )}
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 'auto' }}>
-                            <span style={{ fontSize: 14, fontWeight: 700, color: BLUE }}>{packagePriceLabel(pkg)}</span>
-                            {pkg.serves && <><span style={{ color: '#ddd', fontSize: 14 }}>|</span><span style={{ fontSize: 12, color: '#727272' }}>Serves {pkg.serves}</span></>}
+                          <div style={{ ...PRICE_ROW, marginTop: 'auto' }}>
+                            <span style={PRICE_TEXT}>{packagePriceLabel(pkg)}</span>
+                            {pkg.serves && <><span style={PRICE_SEP}>|</span><span title={`Serves ${pkg.serves}`} style={SERVES_TEXT_CARD}>Serves {pkg.serves}</span></>}
                           </div>
                           {/* Renders nothing at all when the restaurant has set no
                               flags — no empty container, which would imply the
@@ -2910,9 +2922,9 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                 {addOnsPkg.description && (
                   <p style={{ fontSize: 13, color: '#585786', lineHeight: 1.55, margin: '0 0 8px' }}>{addOnsPkg.description}</p>
                 )}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 14, fontWeight: 700, color: BLUE }}>{packagePriceLabel(addOnsPkg)}</span>
-                  {addOnsPkg.serves && <><span style={{ color: '#ddd' }}>|</span><span style={{ fontSize: 12, color: '#727272' }}>Serves {addOnsPkg.serves}</span></>}
+                <div style={PRICE_ROW}>
+                  <span style={PRICE_TEXT}>{packagePriceLabel(addOnsPkg)}</span>
+                  {addOnsPkg.serves && <><span style={PRICE_SEP}>|</span><span style={SERVES_TEXT}>Serves {addOnsPkg.serves}</span></>}
                 </div>
                 {/* QUANTITY FIRST, above the modifier groups. It used to sit
                     second-to-last, below Special Instructions — so the one control
