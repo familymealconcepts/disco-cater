@@ -216,6 +216,16 @@ const PRICE_SEP: React.CSSProperties = { color: '#ddd', fontSize: 14, flexShrink
 const SERVES_TEXT: React.CSSProperties = { fontSize: 12, color: '#727272', minWidth: 0, lineHeight: 1.35, overflowWrap: 'break-word' }
 const SERVES_TEXT_CARD: React.CSSProperties = { ...SERVES_TEXT, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }
 
+// Serves text worth printing. Restaurants' own data includes "-" and blanks
+// (Local Smoke BBQ has 83 "-" items), which rendered as "Serves -". Text with
+// no digit in it says nothing about size, so the serves part is left off the
+// card, the pop-up and the cart line. Display only; the stored value is untouched.
+function servesText(raw: string | number | null | undefined): string | null {
+  if (raw == null) return null
+  const t = String(raw).trim()
+  return /\d/.test(t) ? t : null
+}
+
 function packagePriceLabel(p: { displayPrice?: string | number | null; price: number }): string {
   const dp = p.displayPrice
   if (dp != null && String(dp).trim() !== '') return normalizeDisplayPrice(String(dp))
@@ -1966,7 +1976,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                 <div key={item.lineId} style={{ padding: '10px 0', borderBottom: '1px solid #f4f4f4', display: 'flex', gap: 8, alignItems: 'flex-start' }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: DARK, lineHeight: 1.3, marginBottom: 1 }}>{item.pkg.name}</div>
-                    {item.pkg.serves && <div style={{ fontSize: 11, color: '#727272' }}>Serves {item.pkg.serves}</div>}
+                    {servesText(item.pkg.serves) && <div style={{ fontSize: 11, color: '#727272' }}>Serves {servesText(item.pkg.serves)}</div>}
                     {item.addOns.length > 0 && (
                       <div style={{ marginTop: 3 }}>
                         {item.addOns.map(a => (
@@ -2518,7 +2528,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                           )}
                           <div style={{ ...PRICE_ROW, marginTop: 'auto' }}>
                             <span style={PRICE_TEXT}>{packagePriceLabel(pkg)}</span>
-                            {pkg.serves && <><span style={PRICE_SEP}>|</span><span title={`Serves ${pkg.serves}`} style={SERVES_TEXT_CARD}>Serves {pkg.serves}</span></>}
+                            {servesText(pkg.serves) && <><span style={PRICE_SEP}>|</span><span title={`Serves ${servesText(pkg.serves)}`} style={SERVES_TEXT_CARD}>Serves {servesText(pkg.serves)}</span></>}
                           </div>
                           {/* Renders nothing at all when the restaurant has set no
                               flags — no empty container, which would imply the
@@ -2924,7 +2934,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                 )}
                 <div style={PRICE_ROW}>
                   <span style={PRICE_TEXT}>{packagePriceLabel(addOnsPkg)}</span>
-                  {addOnsPkg.serves && <><span style={PRICE_SEP}>|</span><span style={SERVES_TEXT}>Serves {addOnsPkg.serves}</span></>}
+                  {servesText(addOnsPkg.serves) && <><span style={PRICE_SEP}>|</span><span style={SERVES_TEXT}>Serves {servesText(addOnsPkg.serves)}</span></>}
                 </div>
                 {/* QUANTITY FIRST, above the modifier groups. It used to sit
                     second-to-last, below Special Instructions — so the one control
