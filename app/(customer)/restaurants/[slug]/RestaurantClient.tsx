@@ -1747,13 +1747,6 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
     if (!addOnsPkg) return null
     return remainingToAdd(addOnsPkg)
   }
-  // Card-side counterpart of minAddOnsQty, for the "Select N+" line on the tile.
-  // Takes the package rather than reading addOnsPkg, because the card renders for
-  // every item while the modal is open for at most one.
-  function minCardQty(pkg: FmPackage): number {
-    const m = Number(pkg?.minQuantity)
-    return Number.isFinite(m) && m > 1 ? Math.trunc(m) : 1
-  }
   // Floor for the same stepper — the item's own minimum quantity. 1 when unset,
   // so an item with no minimum behaves exactly as before.
   function minAddOnsQty(): number {
@@ -2524,16 +2517,6 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                           )}
                           {soldOutToday && (
                             <div style={{ fontSize: 11, color: '#EF4444', fontWeight: 700, marginTop: 3 }}>Sold out for this date</div>
-                          )}
-                          {/* The item's MINIMUM, before the modal is opened. Same
-                              "Select 4+" phrasing the modal and the add-on group
-                              picker use, so one rule reads the same everywhere. From
-                              minQuantity — never from `serves`, which is descriptive
-                              free text and need not match the real minimum. */}
-                          {minCardQty(pkg) > 1 && (
-                            <div style={{ fontSize: 11, color: '#8a89a8', fontWeight: 600, marginTop: 3 }}>
-                              Select {minCardQty(pkg)}+
-                            </div>
                           )}
                           {/* The requirement, stated quietly and always. */}
                           {leadHours != null && !leadBlocked && (
