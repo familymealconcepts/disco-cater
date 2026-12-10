@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { effectiveOrderMinimum, isThirdPartyDeliveryType, orderMinimumMessage } from '../../../../lib/order/platform-minimums'
 import Link from 'next/link'
 import GlobalHeader from '../../../components/GlobalHeader'
+import SiteFooter from '../../../components/SiteFooter'
 import UserMenu from '../../../components/UserMenu'
 import AuthModal from '../../../components/AuthModal'
 import { ModifierGroupBadge } from '../../../components/ModifierGroupBadge'
@@ -2249,7 +2250,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
             Powered by Disco Cater
           </div>
         </>
-      ) : <GlobalHeader className="header-scroll-mobile" />)}
+      ) : <GlobalHeader className="header-scroll-mobile" compact />)}
 
       {/* Everything below the header is the page's main content — the skip link's target. */}
       <main id="main-content">
@@ -3166,6 +3167,9 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
         orderContext={{ headcount: headcount ?? undefined, date: selDate || undefined, service: orderType }}
       />
       </main>
+      {/* The site footer on marketplace pages only: a first-party /order page carries no
+          Disco navigation (restaurants link to it from their own sites), and an embed has none. */}
+      {!embedded && !isFirstParty && <SiteFooter />}
     </div>
   )
 }

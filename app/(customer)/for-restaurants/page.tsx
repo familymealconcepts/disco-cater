@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
-import { dmSans, BRAND, MARKETING_CSS, PARTNER_LOGIN_HREF } from '../_marketing/brand'
-import MarketingFooter, { Wordmark } from '../_marketing/MarketingFooter'
+import { BRAND, MARKETING_CSS, PARTNER_LOGIN_HREF } from '../_marketing/brand'
+import MarketingFooter from '../_marketing/MarketingFooter'
+import GlobalHeader from '../../components/GlobalHeader'
 import { HERO_IMAGE, FAQ_IMAGE, WHY, RESTAURANT_TILES, TOOLS, STEPS, FAQS } from './content'
 
 export const metadata: Metadata = {
@@ -57,26 +58,12 @@ function Arrow() {
 
 export default function ForRestaurantsPage() {
   return (
-    <div className={`mk ${dmSans.className}`}>
+    <div className="mk">
       <style dangerouslySetInnerHTML={{ __html: MARKETING_CSS + PAGE_CSS }} />
 
-      <header style={{ borderBottom: `1px solid ${BRAND.line}` }}>
-        <div className="mk-wrap" style={{ paddingTop: 16, paddingBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-          <Link href="/" aria-label="Disco Cater home" style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 10px', lineHeight: 1 }}>
-            <Wordmark size={28} />
-            <span className="fr-tagline-sub" style={{ fontSize: 13, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: BRAND.muted }}>for restaurants</span>
-          </Link>
-          <nav aria-label="Page sections" className="fr-nav" style={{ display: 'flex', gap: 36, fontSize: 15, fontWeight: 600 }}>
-            <a href="#why">Why Disco</a><a href="#tools">Tools</a><a href="#how">How it works</a><a href="#faq">FAQ</a>
-          </nav>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Link href={PARTNER_LOGIN_HREF} style={{ fontSize: 14, fontWeight: 700, padding: '10px 18px', border: `1px solid ${BRAND.dark}`, borderRadius: 999, whiteSpace: 'nowrap' }}>Partner log in</Link>
-            <Link href={CONTACT_HREF} className="mk-btn fr-head-cta" style={{ height: 'auto', fontSize: 14, padding: '11px 18px' }}>Get in touch</Link>
-          </div>
-        </div>
-      </header>
+      <GlobalHeader />
 
-      <main>
+      <main id="main-content">
         <section aria-labelledby="fr-title" style={{ position: 'relative', overflow: 'hidden', background: BRAND.dark, color: '#fff' }}>
           <Image src={HERO_IMAGE.src} alt={HERO_IMAGE.alt} fill priority sizes="100vw" style={{ objectFit: 'cover', objectPosition: '60% 55%' }} />
           <span aria-hidden="true" className="fr-hero-overlay" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(26,16,40,0.88) 0%, rgba(26,16,40,0.7) 50%, rgba(26,16,40,0.3) 100%)' }} />

@@ -1,13 +1,17 @@
 'use client'
 import GlobalHeader from '../components/GlobalHeader'
+import SiteFooter from '../components/SiteFooter'
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
-import NavAuthButton from '../components/NavAuthButton'
+import Link from 'next/link'
 import { useAuthContext } from '../context/AuthContext'
 import { geocodeTypedLocation, isCuisineQuery } from '../../lib/geocode-client'
-
-const GRADIENT = 'linear-gradient(90deg, #6466E8 0%, #C044C8 50%, #F0468A 100%)'
+import { SITE } from '../components/site/theme'
+import {
+  HERO_IMAGE, PARTNERS_BACKGROUND, FEATURED, PARTNER_LOGOS, STEPS,
+  CONCIERGE_EMAIL, REQUEST_A_CALL_HREF, ALL_RESTAURANTS_HREF, NYC_HREF,
+} from './_home/content'
 
 const GOOGLE_MAPS_API_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || ''
 
@@ -132,269 +136,259 @@ export default function HomeClient() {
     }
   }
 
+
   return (
     <>
+      <style dangerouslySetInnerHTML={{ __html: HOME_CSS }} />
       <GlobalHeader />
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap');
-        * { box-sizing: border-box; }
-        body { margin: 0; }
+      <main id="main-content" className="hm">
 
-        .nav-links a {
-          color: #555;
-          text-decoration: none;
-          font-size: 14px;
-          font-weight: 500;
-          transition: color 0.15s;
-        }
-        .nav-links a:hover { color: #6466E8; }
-
-        .search-wrap {
-          display: flex;
-          align-items: center;
-          border: 1.5px solid #e0e0e0;
-          border-radius: 999px;
-          overflow: hidden;
-          background: #fff;
-          width: 480px;
-          max-width: calc(100vw - 48px);
-          box-shadow: 0 2px 12px rgba(0,0,0,0.07);
-          transition: box-shadow 0.2s ease, border-color 0.2s ease;
-        }
-        .search-wrap:focus-within {
-          border-color: #C044C8;
-          box-shadow: 0 4px 20px rgba(192,68,200,0.13);
-        }
-        .search-input {
-          flex: 1;
-          padding: 15px 12px 15px 4px;
-          font-size: 16px;
-          border: none;
-          outline: none;
-          background: transparent;
-          color: #111;
-          font-family: 'DM Sans', sans-serif;
-        }
-        .search-input::placeholder { color: #727272; }
-        .search-btn {
-          margin: 5px;
-          padding: 0 22px;
-          height: 44px;
-          border: none;
-          cursor: pointer;
-          background: #1A1028;
-          color: #fff;
-          font-size: 13px;
-          font-weight: 700;
-          font-family: 'DM Sans', sans-serif;
-          flex-shrink: 0;
-          transition: all 0.15s;
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          border-radius: 999px;
-        }
-        .search-btn:hover { background: #6466E8; }
-        .search-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-
-        .pac-container {
-          border-radius: 14px !important;
-          border: 1.5px solid #e0e0e0 !important;
-          box-shadow: 0 8px 24px rgba(0,0,0,0.10) !important;
-          font-family: 'DM Sans', sans-serif !important;
-          margin-top: 6px !important;
-          overflow: hidden !important;
-        }
-        .pac-item {
-          padding: 10px 16px !important;
-          font-size: 14px !important;
-          cursor: pointer !important;
-          font-family: 'DM Sans', sans-serif !important;
-        }
-        .pac-item:hover { background: #f9f5ff !important; }
-        .pac-item-selected { background: #f9f5ff !important; }
-        .pac-matched { color: #6466E8 !important; font-weight: 600 !important; }
-        .pac-icon { display: none !important; }
-
-        @media (max-width: 768px) {
-          .home-nav { padding: 14px 20px !important; }
-          .nav-links { gap: 20px !important; }
-          .home-logo { width: 240px !important; height: auto !important; }
-          .home-tagline { font-size: 16px !important; margin-bottom: 24px !important; padding: 0 12px; }
-          .home-description { font-size: 13px !important; margin-top: 20px !important; padding: 0 8px; }
-          .search-btn { padding: 0 14px !important; }
-          .btn-long { display: none !important; }
-          .btn-short { display: inline !important; }
-          .btn-arrow { display: none !important; }
-          .search-wrap { width: calc(100vw - 32px) !important; }
-          .home-footer { padding-left: 16px !important; padding-right: 16px !important; gap: 14px !important; }
-          /* Mobile: hide the "Search by city" row; the legal links remain. */
-          .home-footer-city { display: none !important; }
-        }
-        @media (min-width: 769px) {
-          .btn-short { display: none; }
-        }
-      `}</style>
-
-      <div style={{
-        fontFamily: "'DM Sans', sans-serif",
-        color: '#111',
-        minHeight: '100svh',
-        display: 'flex',
-        flexDirection: 'column',
-        background: 'radial-gradient(ellipse at 10% 0%, rgba(107,110,249,0.07) 0%, transparent 55%), radial-gradient(ellipse at 90% 10%, rgba(240,70,138,0.06) 0%, transparent 50%), #fff',
-      }}>
-
-        {/* ── Nav ── */}
-        
-
-        {/* ── Centered content ── */}
-        <main style={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '0 24px',
-          marginTop: '-40px',
-        }}>
-          {/* Logo */}
-          <div style={{ marginBottom: 4 }}>
-            <Image
-              className="home-logo"
-              src="/disco-cater-logo.png"
-              alt="Disco Cater"
-              width={600}
-              height={156}
-              style={{ objectFit: 'contain', display: 'block' }}
-            />
-          </div>
-
-          {/* Tagline — bold, right below logo */}
-          <p className="home-tagline" style={{
-            fontSize: 18,
-            fontWeight: 700,
-            color: '#111',
-            marginBottom: 32,
-            letterSpacing: '-0.02em',
-            textAlign: 'center',
-          }}>
-            You&apos;ve got great taste. So should your catering. 🪩
-          </p>
-
-          {/* Search */}
-          <form onSubmit={handleSearch} style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
-            <div className="search-wrap">
-              <div style={{ padding: '0 14px 0 20px', color: '#727272', flexShrink: 0 }}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
-                  <circle cx="12" cy="9" r="2.5"/>
-                </svg>
-              </div>
-              <input
-                ref={inputRef}
-                className="search-input"
-                type="text"
-                value={address}
-                onChange={e => setAddress(e.target.value)}
-                placeholder="Search by location…"
-                autoComplete="off"
-              />
-              <button className="search-btn" type="submit" disabled={loading}>
-                {loading ? (
-                  <span>Searching…</span>
-                ) : (
-                  <>
-                    <span className="btn-long">Find Catering</span>
-                    <span className="btn-short">Search</span>
-                    <svg className="btn-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
-                    </svg>
-                  </>
-                )}
-              </button>
+        {/* ── Hero + search ─────────────────────────────────────────── */}
+        <section className="hm-hero" aria-labelledby="hm-title">
+          <div className="hm-hero-left">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+              <h1 id="hm-title" className="hm-h1">You’ve got great taste, NYC. <span style={{ display: 'block' }}>So should your catering.</span></h1>
+              <p className="hm-lede">Order catering from New York’s best premium restaurants, for the office, the party and everything in between.</p>
             </div>
+            <p className="hm-see-all hm-desk"><Link href={ALL_RESTAURANTS_HREF}>See all restaurants →</Link></p>
+          </div>
+          <div className="hm-hero-right">
+            <div className="hm-hero-photo">
+              <Image src={HERO_IMAGE.src} alt={HERO_IMAGE.alt} fill priority sizes="(max-width: 980px) 100vw, 55vw" style={{ objectFit: 'cover', objectPosition: HERO_IMAGE.position }} />
+              <span className="hm-badge">{HERO_IMAGE.badge}</span>
+            </div>
+          </div>
+
+          {/* The site's existing location search: Google Places suggestions, or typed
+              text geocoded on submit; both open the catering map. */}
+          <form className="hm-search" role="search" aria-label="Find catering" onSubmit={handleSearch}>
+            <div className="hm-field">
+              <label htmlFor="hm-location" className="hm-label">Location</label>
+              <div className="hm-input-row">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" style={{ flex: '0 0 auto' }}><path d="M8 14.5s5-4.6 5-8.5a5 5 0 0 0-10 0c0 3.9 5 8.5 5 8.5z" /><circle cx="8" cy="6" r="1.8" /></svg>
+                <input
+                  id="hm-location"
+                  ref={inputRef}
+                  className="hm-input"
+                  type="text"
+                  value={address}
+                  onChange={e => setAddress(e.target.value)}
+                  placeholder="Search by location…"
+                  autoComplete="off"
+                />
+                {address && (
+                  <button type="button" className="hm-clear" aria-label="Clear location" onClick={() => { setAddress(''); setError(''); inputRef.current?.focus() }}>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
+                  </button>
+                )}
+              </div>
+              {error && <p role="alert" className="hm-error">{error}</p>}
+            </div>
+            <button type="submit" className="ds-btn hm-find" disabled={loading}>
+              {loading ? 'Searching…' : <>Find catering<svg width="30" height="12" viewBox="0 0 30 12" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M0 6h28M23 1l5 5-5 5" /></svg></>}
+            </button>
           </form>
-          {error && <p style={{ color: '#F0468A', fontSize: 13, marginTop: 10, textAlign: 'center' }}>{error}</p>}
+          <p className="hm-see-all hm-phone"><Link href={ALL_RESTAURANTS_HREF}>See all restaurants →</Link></p>
+        </section>
 
-          {/* Description — below search, pushed lower */}
-          <p className="home-description" style={{
-            fontSize: 14,
-            fontWeight: 400,
-            color: '#585786',
-            marginTop: 40,
-            lineHeight: 1.65,
-            textAlign: 'center',
-            maxWidth: 420,
-          }}>
-            Discover premium office, holiday and event catering options in your area. Refine your search with AI or chat with a (human!) concierge. Order and enjoy.
-          </p>
-        </main>
-
-        {/* ── Footer ── */}
-        <footer className="home-footer" style={{
-          padding: '18px 40px',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 12,
-          paddingBottom: 'max(18px, env(safe-area-inset-bottom))',
-        }}>
-          {/* Browse by City — plain crawlable links so Google finds the city
-              landing pages from the homepage. */}
-          <div className="home-footer-city" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 13, color: '#727272' }}>Search by city:</span>
-            {[
-              { slug: 'new-york', name: 'New York' },
-              { slug: 'new-jersey', name: 'New Jersey' },
-              { slug: 'los-angeles', name: 'Los Angeles' },
-              { slug: 'austin', name: 'Austin' },
-              { slug: 'seattle', name: 'Seattle' },
-            ].map((c, i) => (
-              <span key={c.slug} style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-                {i > 0 && <span style={{ fontSize: 13, color: '#ddd' }}>·</span>}
-                <a href={`/${c.slug}`} style={{ fontSize: 13, color: '#727272', textDecoration: 'none' }}>{c.name}</a>
-              </span>
-            ))}
+        {/* ── Your favorites, now catering ───────────────────────────── */}
+        <section className="hm-feat" aria-labelledby="hm-feat-title">
+          <div className="ds-wrap hm-feat-inner">
+            <div className="hm-feat-head">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+                <p className="ds-eyebrow">Now on Disco</p>
+                <h2 id="hm-feat-title" className="hm-h2">Your favorites, now catering.</h2>
+                <p className="hm-sub">Bring your favorite NYC restaurants to the office, the party, or wherever you’re gathering.</p>
+              </div>
+              <Link href={NYC_HREF} className="hm-underline">See all NYC restaurants<Arrow /></Link>
+            </div>
+            <div className="hm-cards">
+              {FEATURED.map(r => (
+                <article key={r.name} className="hm-card">
+                  <Link href={r.href} tabIndex={-1} aria-hidden="true" className="hm-card-img">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={r.img} alt={r.alt} loading="lazy" />
+                  </Link>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 16 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, width: '100%' }}>
+                      <h3 className="hm-card-name">{r.name}</h3>
+                      <span style={{ fontSize: 15, color: SITE.text3 }}>{r.loc}</span>
+                    </div>
+                    <Link href={r.href} className="ds-btn hm-order" aria-label={`Order catering from ${r.name}`}>Order catering<Arrow /></Link>
+                  </div>
+                </article>
+              ))}
+            </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 24, flexWrap: 'wrap' }}>
-            {/* "For Restaurants" now lives in the site header (GlobalHeader) — on
-                desktop left of Catering Map, on mobile inside the hamburger menu. */}
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 24, flexWrap: 'wrap', justifyContent: 'center' }}>
-              <a href="/privacy"
-                style={{ fontSize: 13, color: '#727272', textDecoration: 'none', transition: 'color 0.15s' }}
-                onMouseOver={e => (e.currentTarget.style.color = '#6466E8')}
-                onMouseOut={e => (e.currentTarget.style.color = '#727272')}>
-                Privacy Policy
-              </a>
-              <span style={{ fontSize: 13, color: '#ddd' }}>·</span>
-              <a href="/privacy-choices"
-                style={{ fontSize: 13, color: '#727272', textDecoration: 'none', transition: 'color 0.15s' }}
-                onMouseOver={e => (e.currentTarget.style.color = '#6466E8')}
-                onMouseOut={e => (e.currentTarget.style.color = '#727272')}>
-                Your Privacy Choices
-              </a>
-              <span style={{ fontSize: 13, color: '#ddd' }}>·</span>
-              <a href="/terms"
-                style={{ fontSize: 13, color: '#727272', textDecoration: 'none', transition: 'color 0.15s' }}
-                onMouseOver={e => (e.currentTarget.style.color = '#6466E8')}
-                onMouseOut={e => (e.currentTarget.style.color = '#727272')}>
-                Terms
-              </a>
-              <span style={{ fontSize: 13, color: '#ddd' }}>·</span>
-              <a href="mailto:concierge@discocater.com"
-                style={{ fontSize: 13, color: '#727272', textDecoration: 'none', transition: 'color 0.15s' }}
-                onMouseOver={e => (e.currentTarget.style.color = '#6466E8')}
-                onMouseOut={e => (e.currentTarget.style.color = '#727272')}>
-                Contact
-              </a>
-              <span style={{ fontSize: 13, color: '#ddd' }}>·</span>
-              <span style={{ fontSize: 13, color: '#ccc' }}>© 2026 Disco Cater</span>
-            </span>
-          </div>
-        </footer>
+        </section>
 
-      </div>
+        {/* ── How it works + concierge ───────────────────────────────── */}
+        <section className="ds-wrap hm-how" aria-labelledby="hm-how-title">
+          <div className="hm-how-main">
+            <div>
+              <p className="ds-eyebrow" style={{ marginBottom: 8 }}>How it works</p>
+              <h2 id="hm-how-title" className="hm-h2 hm-h2-sm">Great catering, made easy.</h2>
+            </div>
+            <ol className="hm-steps">
+              {STEPS.map(s => (
+                <li key={s.n}>
+                  <span style={{ fontSize: 15, fontWeight: 700, color: SITE.accent }}>{s.n}</span>
+                  <span className="hm-step-title">{s.title}</span>
+                  <span style={{ fontSize: 16, color: SITE.text2, maxWidth: '30ch' }}>{s.body}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className="hm-concierge">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <h3 className="hm-concierge-h">Planning something big?</h3>
+              <p style={{ margin: 0, fontSize: 16, color: SITE.text2 }}>
+                Every Disco Cater customer has access to a dedicated concierge who can help you select the right restaurant and menu for your event, answer questions, and ensure your order goes smoothly from placement to delivery. Contact{' '}
+                <a href={`mailto:${CONCIERGE_EMAIL}`} className="hm-inline-link">{CONCIERGE_EMAIL}</a> and we will match you with the right person from our team.
+              </p>
+            </div>
+            <a href={`mailto:${CONCIERGE_EMAIL}`} className="ds-btn" style={{ alignSelf: 'flex-start', fontSize: 16, padding: '13px 24px' }}>Talk to our Concierge</a>
+          </div>
+        </section>
+
+        {/* ── Partner logos ──────────────────────────────────────────── */}
+        <section className="hm-logos" aria-label="Some of our partners on Disco">
+          <div className="ds-wrap hm-logos-inner">
+            <p className="ds-eyebrow">Some of our partners on Disco</p>
+            <ul className="hm-logo-row">
+              {PARTNER_LOGOS.map(l => (
+                <li key={l.alt}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={l.src} alt={l.alt} loading="lazy" />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* ── By invitation (restaurant recruitment) ─────────────────── */}
+        <section className="hm-invite" aria-labelledby="hm-invite-title">
+          <Image src={PARTNERS_BACKGROUND.src} alt="" fill sizes="100vw" style={{ objectFit: 'cover', objectPosition: PARTNERS_BACKGROUND.position }} />
+          <span aria-hidden="true" className="hm-invite-shade" />
+          <div className="ds-wrap hm-invite-inner">
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 14, maxWidth: 620 }}>
+              <p className="ds-eyebrow" style={{ color: '#fff' }}>By invitation</p>
+              <h2 id="hm-invite-title" className="hm-h2 hm-h2-invite">Our premium partners are hand-picked.</h2>
+              <p className="hm-invite-p">Disco Cater partners with a small group of New York’s most loved restaurants. If you’re interested in learning more about us, we’d love to hear from you.</p>
+              <Link href={REQUEST_A_CALL_HREF} className="ds-btn hm-invite-btn">Request a call<Arrow /></Link>
+            </div>
+          </div>
+        </section>
+      </main>
+      <SiteFooter />
     </>
   )
 }
+
+function Arrow() {
+  return <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 10h14M12 5l5 5-5 5" /></svg>
+}
+
+const HOME_CSS = `
+.hm { background: #fff; color: ${SITE.ink}; font-size: 16px; line-height: 1.5; }
+.hm a { text-decoration: none; }
+.hm-h1 { margin: 0; font-weight: 700; font-size: 72px; line-height: 1; letter-spacing: -0.03em; }
+.hm-h2 { margin: 0; font-weight: 700; font-size: 60px; line-height: 1; letter-spacing: -0.03em; }
+.hm-h2-sm { font-size: 48px; line-height: 1.05; }
+.hm-lede { margin: 0 0 0 auto; font-size: 19px; color: ${SITE.text2}; max-width: 30ch; }
+.hm-sub { margin: 0; font-size: 19px; color: ${SITE.text2}; }
+
+/* Hero */
+.hm-hero { position: relative; display: flex; flex-wrap: wrap; border-bottom: 1px solid ${SITE.line}; }
+.hm-hero-left { flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; padding: 56px 40px 28px 24px; border-right: 1px solid ${SITE.line}; text-align: right; }
+.hm-see-all { margin: 0; font-size: 15px; font-weight: 700; text-align: left; }
+.hm-phone { display: none; }
+.hm-see-all a { color: ${SITE.accent}; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.hm-hero-right { flex: 1 1 560px; min-width: 0; padding: 16px; }
+.hm-hero-photo { position: relative; aspect-ratio: 1 / 1; max-height: 720px; width: 100%; overflow: hidden; border-radius: 6px; background: ${SITE.warm}; }
+.hm-badge { position: absolute; right: 14px; bottom: 14px; font-size: 13px; font-weight: 600; color: #fff; border: 1px solid rgba(255,255,255,0.85); border-radius: 999px; padding: 4px 12px; background: rgba(30,26,29,0.35); }
+.hm-search { position: absolute; left: 50%; bottom: 132px; transform: translateX(-50%); z-index: 5; width: min(1000px, calc(100% - 32px)); box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 28px; padding: 22px 18px 22px 34px; background: #fff; border: 1px solid ${SITE.line}; border-radius: 48px; box-shadow: 0 18px 40px rgba(60, 20, 50, 0.12); }
+.hm-field { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.hm-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: ${SITE.text2}; }
+.hm-input-row { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid ${SITE.line3}; color: ${SITE.ink}; }
+.hm-input-row:focus-within { border-bottom-color: ${SITE.ink}; }
+.hm-input { flex: 1 1 auto; min-width: 0; border: 0; padding: 6px 0 8px; font: inherit; font-size: 16px; font-weight: 600; color: ${SITE.ink}; background: transparent; outline: none; }
+.hm-input::placeholder { color: ${SITE.muted}; font-weight: 500; }
+.hm-clear { flex: 0 0 auto; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: ${SITE.ink}; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.hm-error { margin: 6px 0 0; font-size: 14px; color: #B3261E; }
+.hm-find { flex: 0 0 auto; height: 52px; padding: 0 26px; gap: 14px; font-size: 17px; }
+
+/* Featured */
+.hm-feat { border-bottom: 1px solid ${SITE.line}; }
+.hm-feat-inner { padding-top: 80px; padding-bottom: 88px; display: flex; flex-direction: column; gap: 40px; }
+.hm-feat-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 20px 40px; }
+.hm-underline { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: ${SITE.ink}; border-bottom: 1px solid currentColor; padding-bottom: 2px; white-space: nowrap; }
+.hm-underline:hover { color: ${SITE.accent}; }
+.hm-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 48px 24px; }
+.hm-card { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.hm-card-img { display: block; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 6px; background: ${SITE.warm}; }
+.hm-card-img img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s ease; }
+.hm-card:hover .hm-card-img img { transform: scale(1.04); }
+.hm-card-name { margin: 0; font-weight: 700; font-size: 26px; line-height: 1.15; letter-spacing: -0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-order { padding: 13px 22px; font-size: 15px; }
+
+/* How it works */
+.hm-how { padding-top: 80px; padding-bottom: 80px; display: flex; flex-wrap: wrap; gap: 48px; }
+.hm-how-main { flex: 2 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 32px; }
+.hm-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); border-top: 1px solid ${SITE.ink}; }
+.hm-steps li { padding: 20px 24px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.hm-step-title { font-size: 22px; font-weight: 700; }
+.hm-concierge { flex: 1 1 340px; min-width: 0; background: ${SITE.soft}; border-radius: 6px; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; justify-content: space-between; }
+.hm-concierge-h { margin: 0; font-weight: 700; font-size: 30px; line-height: 1.1; letter-spacing: -0.03em; }
+.hm-inline-link { color: ${SITE.accent}; font-weight: 600; text-decoration: underline !important; text-underline-offset: 3px; overflow-wrap: anywhere; }
+
+/* Logos */
+.hm-logos { border-top: 1px solid ${SITE.line}; }
+.hm-logos-inner { padding-top: 56px; padding-bottom: 64px; display: flex; flex-direction: column; align-items: center; gap: 44px; }
+.hm-logo-row { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 24px 56px; }
+.hm-logo-row li { width: 160px; height: 76px; display: flex; align-items: center; justify-content: center; }
+.hm-logo-row img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+
+/* By invitation */
+.hm-invite { position: relative; overflow: hidden; background: ${SITE.ink}; color: #fff; }
+.hm-invite-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(20,16,22,0.86) 0%, rgba(20,16,22,0.7) 45%, rgba(20,16,22,0.25) 100%); }
+.hm-invite-inner { position: relative; padding-top: 104px; padding-bottom: 104px; }
+.hm-h2-invite { font-size: 52px; line-height: 1.04; }
+.hm-invite-p { margin: 0; font-size: 18px; color: rgba(255,255,255,0.9); }
+.hm-invite-btn { margin-top: 14px; font-size: 16px; padding: 15px 28px; }
+
+@media (max-width: 980px) {
+  .hm-hero { flex-direction: column; flex-wrap: nowrap; padding: 28px 16px 32px; gap: 20px; }
+  .hm-hero-left { flex: none; text-align: left; border-right: 0; padding: 0 4px; gap: 14px; }
+  .hm-h1 { font-size: 42px; line-height: 1.02; }
+  .hm-lede { margin: 0; font-size: 17px; max-width: none; }
+  .hm-desk { display: none; }
+  .hm-phone { display: block; order: 3; padding: 0 4px; }
+  .hm-hero-right { flex: none; padding: 0; order: 2; }
+  .hm-hero-photo { aspect-ratio: 4 / 5; }
+  .hm-badge { right: auto; left: 12px; bottom: 12px; font-size: 12px; padding: 3px 10px; }
+  .hm-search { position: relative; left: auto; bottom: auto; transform: none; width: auto; order: 1; margin: 12px 10px -44px; flex-direction: column; align-items: stretch; gap: 16px; padding: 20px; border-radius: 28px; box-shadow: 0 14px 32px rgba(40,30,60,0.14); }
+  .hm-field { flex: none; }
+  .hm-find { width: 100%; }
+  .hm-h2 { font-size: 36px; line-height: 1.02; }
+  .hm-h2-sm { font-size: 32px; }
+  .hm-sub { font-size: 16px; }
+  .hm-feat-inner { padding-top: 44px; padding-bottom: 40px; gap: 24px; }
+  .hm-cards { grid-template-columns: 1fr; gap: 36px; }
+  .hm-order { width: 100%; height: 50px; padding: 0; font-size: 16px; }
+  .hm-how { padding-top: 48px; padding-bottom: 48px; gap: 28px; }
+  .hm-steps { grid-template-columns: 1fr; border-top: 0; }
+  .hm-steps li { padding: 16px 0; border-top: 1px solid ${SITE.line}; }
+  .hm-step-title { font-size: 19px; }
+  .hm-concierge { padding: 24px; }
+  .hm-concierge-h { font-size: 24px; }
+  .hm-logos-inner { padding-top: 40px; padding-bottom: 44px; gap: 32px; }
+  .hm-logo-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; width: 100%; }
+  .hm-logo-row li { width: auto; height: 72px; padding: 0 12px; }
+  .hm-invite-shade { background: linear-gradient(180deg, rgba(20,16,22,0.55) 0%, rgba(20,16,22,0.88) 60%, rgba(20,16,22,0.92) 100%); }
+  .hm-invite-inner { padding-top: 140px; padding-bottom: 48px; }
+  .hm-h2-invite { font-size: 32px; line-height: 1.06; }
+  .hm-invite-p { font-size: 16px; }
+  .hm-invite-btn { align-self: stretch; height: 50px; padding: 0; }
+}
+`

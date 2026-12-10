@@ -7,11 +7,50 @@ import { isAmexDemoUser, AmexBadge } from '../../lib/demo/amex-demo' // AMEX DEM
 import { isLoyaltyDemoUser, TierChip, tierFor, DEMO_STATS, LoyaltyChrome } from '../../lib/demo/loyalty-demo'
 import AuthModal from './AuthModal'
 import UserMenu from './UserMenu'
+import Wordmark from './site/Wordmark'
+import { SITE } from './site/theme'
 
-const F = "'DM Sans', sans-serif"
-const GRAD = 'linear-gradient(90deg,#6466E8 0%,#C044C8 50%,#F0468A 100%)'
+// The one site header (design boards, Dec 2026): centred wordmark; "For restaurants",
+// Log in and Sign up on the right; a menu button on phones. The boards' Catering /
+// Occasions / Cuisines nav row is hidden by decision, so there is no second row.
+//
+// `compact` keeps the header exactly 50px tall. The restaurant ordering page stacks
+// its sticky date bar, category bar and order summary at offsets measured from a
+// 50px header (RestaurantClient: top 50 / 68 / 106), so it renders compact.
+const CSS = `
+.gh { position: sticky; top: 0; z-index: 200; background: #fff; border-bottom: 1px solid ${SITE.line}; }
+.gh-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 14px 24px; }
+.gh.compact .gh-row { height: 50px; padding-top: 0; padding-bottom: 0; box-sizing: border-box; }
+.gh-left { display: flex; align-items: center; }
+.gh-logo { justify-self: center; text-decoration: none; display: inline-flex; }
+.gh-right { display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
+.gh-for { font-size: 14px; font-weight: 600; padding: 10px 8px; color: ${SITE.ink}; text-decoration: none; }
+.gh-for:hover { color: ${SITE.accent}; }
+.gh-login { font-size: 14px; padding: 9px 18px; }
+.gh-signup { font-size: 14px; padding: 10px 18px; }
+.gh-menu-btn { display: none; width: 44px; height: 44px; border: 0; background: transparent; color: ${SITE.ink}; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.gh-mobile-only { display: none; }
+.gh-panel { position: absolute; top: 100%; left: 0; right: 0; background: #fff; border-bottom: 1px solid ${SITE.line}; box-shadow: 0 12px 28px rgba(30,26,29,0.10); z-index: 201; display: flex; flex-direction: column; }
+.gh-panel-item { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; border-bottom: 1px solid ${SITE.line}; font-size: 17px; font-weight: 600; color: ${SITE.ink}; text-decoration: none; }
+.gh-panel-btns { display: flex; gap: 10px; padding: 16px 20px 20px; }
+.gh-panel-btns > * { flex: 1 1 0; height: 46px; font-size: 15px; }
+@media (max-width: 768px) {
+  .gh-row { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; padding: 8px 12px 8px 4px; }
+  .gh.compact .gh-row { padding-top: 0; padding-bottom: 0; }
+  .gh-menu-btn { display: inline-flex; }
+  .gh-desktop-only { display: none !important; }
+  .gh-mobile-only { display: inline-flex; }
+  .gh-signup { padding: 10px 16px; font-weight: 700; }
+}
+`
 
-export default function GlobalHeader({ centerContent, rightLinks = true, className }: { centerContent?: React.ReactNode; rightLinks?: boolean; className?: string }) {
+function Chevron() {
+  return <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M6 3l5 5-5 5" /></svg>
+}
+
+// centerContent / rightLinks are accepted for compatibility with older call sites;
+// no page passes them any more.
+export default function GlobalHeader({ className, compact = false }: { centerContent?: React.ReactNode; rightLinks?: boolean; className?: string; compact?: boolean }) {
   const { user, isLoading, logout, openAuthModal, authModalOpen, authModalDefaultTab, closeAuthModal } = useAuthContext()
   const [mobileOpen, setMobileOpen] = useState(false)
 
@@ -27,39 +66,15 @@ export default function GlobalHeader({ centerContent, rightLinks = true, classNa
 
   return (
     <>
-      <style>{`
-        .dc-pill { padding: 4px 12px; border-radius: 20px; border: none; font-size: 11px; font-weight: 600; cursor: pointer; font-family: 'DM Sans',sans-serif; white-space: nowrap; transition: all 0.12s; background: #efefef; color: #555; text-decoration: none; display: inline-flex; align-items: center; }
-        .dc-pill:hover { background: #e0e0e0; }
-        .dc-pill.active { background: #1A1028 !important; color: #fff !important; }
-        .dc-link { font-size: 13px; font-weight: 500; color: #555; text-decoration: none; font-family: 'DM Sans',sans-serif; }
-        .dc-link:hover { color: #111; }
-        .dc-menu-link { display: flex; align-items: center; gap: 9px; padding: 8px 14px; font-size: 12px; color: #444; font-weight: 500; text-decoration: none; font-family: 'DM Sans',sans-serif; transition: background 0.1s; }
-        .dc-menu-link:hover { background: #f5f5f5; }
-        .dc-menu-btn { display: flex; align-items: center; gap: 9px; padding: 8px 14px; cursor: pointer; font-size: 12px; font-weight: 500; border: none; background: transparent; width: 100%; font-family: 'DM Sans',sans-serif; text-align: left; transition: background 0.1s; }
-        .dc-menu-btn:hover { background: #f5f5f5; }
-        /* Right nav: full layout on desktop, hidden on mobile (replaced by the
-           hamburger). Display lives in CSS — not inline — so the media query can
-           hide it. */
-        .dc-desktop-nav { margin-left: auto; display: flex; align-items: center; gap: 20px; }
-        .dc-hamburger { display: none; margin-left: auto; background: none; border: none; cursor: pointer; padding: 4px; line-height: 0; }
-        .dc-mobile-item { display: block; padding: 12px 10px; font-size: 15px; font-weight: 500; color: #333; text-decoration: none; font-family: 'DM Sans',sans-serif; border-radius: 8px; }
-        .dc-mobile-item:active { background: #f5f5f5; }
-        @media (max-width: 768px) {
-          .dc-desktop-nav { display: none; }
-          .dc-hamburger { display: inline-flex; align-items: center; justify-content: center; }
-        }
-      `}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
 
       {/* Skip link — the first focusable thing on the page. Visually hidden until it
-          takes focus, then it appears. Without it a keyboard or screen-reader user has to
-          tab through the whole header on every page to reach the content; the pages also
-          had no landmarks at all, so there was nothing else to jump to. Targets the
-          <main id="main-content"> wrapper. */}
+          takes focus. Targets the page's <main id="main-content">. */}
       <a
         href="#main-content"
         style={{
           position: 'absolute', left: 8, top: -48, zIndex: 1000,
-          background: '#1A1028', color: '#fff', padding: '10px 16px',
+          background: SITE.ink, color: '#fff', padding: '10px 16px',
           borderRadius: 8, fontSize: 13, fontWeight: 600, textDecoration: 'none',
           transition: 'top 0.15s',
         }}
@@ -69,93 +84,69 @@ export default function GlobalHeader({ centerContent, rightLinks = true, classNa
         Skip to main content
       </a>
 
-      <header className={className} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 18px', borderBottom: '1px solid #f0f0f0', background: 'linear-gradient(180deg,rgba(107,110,249,0.07) 0%,rgba(240,70,138,0.03) 100%),#fff', flexShrink: 0, position: 'sticky', top: 0, zIndex: 200 }}>
+      <header className={`gh${compact ? ' compact' : ''}${className ? ` ${className}` : ''}`}>
+        <div className="gh-row">
+          <div className="gh-left">
+            <button type="button" className="gh-menu-btn" aria-label={mobileOpen ? 'Close menu' : 'Open menu'} aria-expanded={mobileOpen} onClick={() => setMobileOpen(o => !o)}>
+              {mobileOpen
+                ? <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M5 5l12 12M17 5L5 17" /></svg>
+                : <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M3 6h16M3 11h16M3 16h16" /></svg>}
+            </button>
+          </div>
 
-        <Link href="/" style={{ textDecoration: 'none', flexShrink: 0 }}>
-          <span style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.3px' }}>
-            <span style={{ background: GRAD, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>disco</span>
-            <span style={{ color: '#727272' }}> cater</span>
-          </span>
-        </Link>
+          <Link href="/" className="gh-logo" aria-label="Disco Cater home">
+            <span className="gh-desktop-only" style={{ display: 'inline-flex' }}><Wordmark size={compact ? 26 : 34} /></span>
+            <span className="gh-mobile-only"><Wordmark size={26} /></span>
+          </Link>
 
-        {centerContent && <>
-          <div style={{ width: 1, height: 18, background: '#e8e8e8', flexShrink: 0 }} />
-          {centerContent}
-        </>}
-
-        <div className="dc-desktop-nav">
-          {rightLinks && <Link href="/for-restaurants" className="dc-link" style={{ color: '#6466E8' }}>For Restaurants</Link>}
-          {rightLinks && <Link href="/fullmap" className="dc-link">Catering Map</Link>}
-          {rightLinks && <Link href="/faq" className="dc-link">FAQ</Link>}
-
-          {!isLoading && (
-            user ? (
-              <>
-                {/* AMEX DEMO (temporary) — cosmetic badge for one test account only */}
-                {isAmexDemoUser(user.email) && <AmexBadge />}
-                {/* LOYALTY DEMO (temporary) */}
-                {isLoyaltyDemoUser(user.email) && (() => { const t = tierFor(DEMO_STATS.orders, DEMO_STATS.subtotal); return t ? <TierChip tier={t} /> : null })()}
-                {/* LOYALTY CHROME EXPERIMENT (temporary) — one flag reverts it */}
-                <LoyaltyChrome email={user.email} />
-                <UserMenu />
-              </>
-            ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <button
-                  onClick={() => openAuthModal(undefined, 'login')}
-                  style={{ padding: '7px 16px', borderRadius: 999, border: '1.5px solid #1A1028', background: 'transparent', color: '#1A1028', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: F }}
-                >
-                  Log In
-                </button>
-                <button
-                  onClick={() => openAuthModal(undefined, 'signup')}
-                  style={{ padding: '7px 18px', borderRadius: 999, border: 'none', background: '#586CE1', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: F }}
-                >
-                  Sign Up
-                </button>
-              </div>
-            )
-          )}
-        </div>
-
-        {/* Mobile hamburger — far right, ≤768px only (see .dc-hamburger CSS). */}
-        <button className="dc-hamburger" aria-label="Menu" onClick={() => setMobileOpen(o => !o)}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1A1028" strokeWidth="2" strokeLinecap="round">
-            <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
-          </svg>
-        </button>
-
-        {/* Mobile dropdown menu — full-width below the header. */}
-        {mobileOpen && (
-          <>
-            <div onClick={() => setMobileOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 199 }} />
-            <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: '#fff', borderBottom: '1px solid #f0f0f0', boxShadow: '0 8px 24px rgba(0,0,0,0.10)', zIndex: 201, padding: '8px 16px 16px', display: 'flex', flexDirection: 'column', gap: 2 }}>
-              {!isLoading && (user ? (
+          <div className="gh-right">
+            <Link href="/for-restaurants" className="gh-for gh-desktop-only">For restaurants</Link>
+            {!isLoading && (
+              user ? (
                 <>
-                  {/* Logged-in: greeting first, then account + nav, then sign out. */}
-                  <div style={{ padding: '8px 10px 6px', fontSize: 16, fontWeight: 700, color: '#1A1028', fontFamily: F }}>Hi, {user.firstName || 'there'} 👋</div>
                   {/* AMEX DEMO (temporary) — cosmetic badge for one test account only */}
-                  {isAmexDemoUser(user.email) && <div style={{ padding: '2px 10px 6px' }}><AmexBadge /></div>}
-                  <div style={{ height: 1, background: '#f0f0f0', margin: '6px 0 8px' }} />
-                  <Link href="/account/orders" className="dc-mobile-item" onClick={() => setMobileOpen(false)}>My Account</Link>
-                  <Link href="/for-restaurants" className="dc-mobile-item" style={{ color: '#6466E8' }} onClick={() => setMobileOpen(false)}>For Restaurants</Link>
-                  <Link href="/fullmap" className="dc-mobile-item" onClick={() => setMobileOpen(false)}>Catering Map</Link>
-                  <Link href="/faq" className="dc-mobile-item" onClick={() => setMobileOpen(false)}>FAQ</Link>
-                  <div style={{ height: 1, background: '#f0f0f0', margin: '8px 0' }} />
-                  <button onClick={() => { setMobileOpen(false); signOut() }} style={{ width: '100%', padding: '12px', borderRadius: 999, border: '1.5px solid #f0c0c0', background: '#fff', color: '#E24B4A', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: F }}>Sign out</button>
+                  {isAmexDemoUser(user.email) && <span className="gh-desktop-only"><AmexBadge /></span>}
+                  {/* LOYALTY DEMO (temporary) */}
+                  {isLoyaltyDemoUser(user.email) && (() => { const t = tierFor(DEMO_STATS.orders, DEMO_STATS.subtotal); return t ? <span className="gh-desktop-only"><TierChip tier={t} /></span> : null })()}
+                  {/* LOYALTY CHROME EXPERIMENT (temporary) — one flag reverts it */}
+                  <LoyaltyChrome email={user.email} />
+                  <UserMenu />
                 </>
               ) : (
                 <>
-                  {/* Logged-out menu — unchanged. */}
-                  <Link href="/fullmap" className="dc-mobile-item" onClick={() => setMobileOpen(false)}>Catering Map</Link>
-                  <Link href="/faq" className="dc-mobile-item" onClick={() => setMobileOpen(false)}>FAQ</Link>
-                  <Link href="/for-restaurants" className="dc-mobile-item" style={{ color: '#6466E8' }} onClick={() => setMobileOpen(false)}>For Restaurants</Link>
-                  <div style={{ height: 1, background: '#f0f0f0', margin: '8px 0' }} />
-                  <button onClick={() => { setMobileOpen(false); openAuthModal(undefined, 'login') }} style={{ width: '100%', padding: '12px', borderRadius: 999, border: '1.5px solid #1A1028', background: 'transparent', color: '#1A1028', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: F, marginTop: 4 }}>Log In</button>
-                  <button onClick={() => { setMobileOpen(false); openAuthModal(undefined, 'signup') }} style={{ width: '100%', padding: '12px', borderRadius: 999, border: 'none', background: '#586CE1', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: F, marginTop: 6 }}>Sign Up</button>
+                  <button type="button" className="ds-btn-outline gh-login gh-desktop-only" onClick={() => openAuthModal(undefined, 'login')}>Log in</button>
+                  <button type="button" className="ds-btn gh-signup" onClick={() => openAuthModal(undefined, 'signup')}>Sign up</button>
                 </>
+              )
+            )}
+          </div>
+        </div>
+
+        {/* Phone menu, below the header row. */}
+        {mobileOpen && (
+          <>
+            <div onClick={() => setMobileOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 199 }} />
+            <nav className="gh-panel" aria-label="Primary">
+              {!isLoading && user && (
+                <>
+                  <div style={{ padding: '16px 20px 6px', fontSize: 17, fontWeight: 700, color: SITE.ink }}>Hi, {user.firstName || 'there'}</div>
+                  {/* AMEX DEMO (temporary) — cosmetic badge for one test account only */}
+                  {isAmexDemoUser(user.email) && <div style={{ padding: '2px 20px 10px' }}><AmexBadge /></div>}
+                  <Link href="/account/orders" className="gh-panel-item" onClick={() => setMobileOpen(false)}>My account<Chevron /></Link>
+                </>
+              )}
+              <Link href="/for-restaurants" className="gh-panel-item" onClick={() => setMobileOpen(false)}>For restaurants<Chevron /></Link>
+              {!isLoading && (user ? (
+                <div className="gh-panel-btns">
+                  <button type="button" className="ds-btn-outline" onClick={() => { setMobileOpen(false); signOut() }}>Sign out</button>
+                </div>
+              ) : (
+                <div className="gh-panel-btns">
+                  <button type="button" className="ds-btn-outline" onClick={() => { setMobileOpen(false); openAuthModal(undefined, 'login') }}>Log in</button>
+                  <button type="button" className="ds-btn" onClick={() => { setMobileOpen(false); openAuthModal(undefined, 'signup') }}>Sign up</button>
+                </div>
               ))}
-            </div>
+            </nav>
           </>
         )}
       </header>

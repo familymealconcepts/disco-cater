@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getMarketplaceRestaurants, type MarketplaceRestaurantRow } from '../../../lib/marketplace-restaurants'
 import GlobalHeader from '../../components/GlobalHeader'
+import SiteFooter from '../../components/SiteFooter'
+import { SITE as S } from '../../components/site/theme'
 
 // Shared server-rendered city landing page. The city routes (/new-york,
 // /new-jersey, /los-angeles, /chicago, /austin, /seattle) are thin wrappers that pass
@@ -9,9 +11,6 @@ import GlobalHeader from '../../components/GlobalHeader'
 // restaurant grid is static HTML built from a server-side Sanity fetch.
 
 const SITE = 'https://www.discocater.com'
-const F = "'DM Sans', sans-serif"
-const DARK = '#1A1028'
-const GRAD = 'linear-gradient(90deg,#6466E8 0%,#C044C8 50%,#F0468A 100%)'
 
 export interface CityConfig {
   slug: string
@@ -264,15 +263,6 @@ async function fetchCityRestaurants(cfg: CityConfig): Promise<CityRestaurant[]> 
     .sort((a, b) => Number(!!b.is_premium) - Number(!!a.is_premium) || a.name.localeCompare(b.name))
 }
 
-const CITY_FOOTER_LINKS = [
-  { slug: 'new-york', name: 'New York' },
-  { slug: 'new-jersey', name: 'New Jersey' },
-  { slug: 'los-angeles', name: 'Los Angeles' },
-  { slug: 'chicago', name: 'Chicago' },
-  { slug: 'austin', name: 'Austin' },
-  { slug: 'seattle', name: 'Seattle' },
-]
-
 // FAQPage structured data, built from the same strings the visible section
 // renders. `<` is escaped so no answer text can close the <script> element.
 function faqJsonLd(faqs: { q: string; a: string }[]): string {
@@ -305,100 +295,136 @@ export default async function CityLanding({ city }: { city: CityConfig }) {
       {city.faqs && city.faqs.length > 0 && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqJsonLd(city.faqs) }} />
       )}
+      <style dangerouslySetInnerHTML={{ __html: CITY_CSS }} />
       <GlobalHeader />
 
-      <main style={{ fontFamily: F, maxWidth: 1120, margin: '0 auto', padding: '40px 24px 64px', color: DARK }}>
-        <h1 style={{ fontSize: 34, fontWeight: 800, letterSpacing: '-0.02em', margin: '0 0 14px', lineHeight: 1.15 }}>
-          {city.name} Catering — Order from the Best Local Restaurants
-        </h1>
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#585786', maxWidth: 720, margin: '0 0 36px' }}>
-          {city.intro}
-        </p>
+      <main id="main-content" className="ct">
+        <section className="ds-wrap ct-title">
+          <nav aria-label="Breadcrumb" style={{ fontSize: 14, color: S.text3 }}>
+            <Link href="/" className="ct-crumb">Home</Link>{'  /  '}<span aria-current="page">{city.name}</span>
+          </nav>
+          <h1 className="ct-h1">Catering in {city.name}</h1>
+          {restaurants.length > 0 && (
+            <p style={{ margin: 0, fontSize: 19, color: S.accent }}>
+              <strong style={{ color: S.ink }}>{restaurants.length}</strong> hand-picked restaurant{restaurants.length === 1 ? '' : 's'} on Disco Cater.
+            </p>
+          )}
+          <p className="ct-intro">{city.intro}</p>
+        </section>
 
-        {restaurants.length === 0 ? (
-          <div style={{ fontSize: 16, color: '#585786', lineHeight: 1.65 }}>
-            We&apos;re expanding to {city.name} soon.{' '}
-            <Link href="/fullmap" style={{ color: '#586CE1', fontWeight: 600, textDecoration: 'none' }}>
-              Browse all restaurants on the catering map.
-            </Link>
-          </div>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 20 }}>
-            {restaurants.map(r => {
-              // The on-site ordering page (/restaurants/[slug]) is the correct
-              // destination; the query already requires a slug.
-              const href = r.slug ? `/restaurants/${r.slug}` : '/fullmap'
-              const tag = (r.cuisine || '').split(',')[0]?.trim() || ''
-              return (
-                <Link
-                  key={r.restaurant_reference}
-                  href={href}
-                  style={{ textDecoration: 'none', color: 'inherit', border: '1px solid #eee', borderRadius: 14, overflow: 'hidden', background: '#fff', display: 'flex', flexDirection: 'column', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}
-                >
-                  <div style={{ height: 150, background: '#f4f4fb', overflow: 'hidden', position: 'relative' }}>
-                    {r.image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={r.image} alt={r.name} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                    ) : (
-                      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 34, fontWeight: 800, color: '#fff', background: GRAD }}>
-                        {(r.name?.[0] || '·').toUpperCase()}
-                      </div>
-                    )}
-                  </div>
-                  <div style={{ padding: '13px 15px 16px', display: 'flex', flexDirection: 'column', flex: 1 }}>
-                    <div style={{ fontSize: 15, fontWeight: 700, color: DARK, marginBottom: 4, letterSpacing: '-0.01em' }}>
-                      {r.name}{r.is_premium ? ' 🪩' : ''}
-                    </div>
-                    <div style={{ fontSize: 12.5, color: '#727272' }}>
-                      {[tag, r.location].filter(Boolean).join(' · ')}
-                    </div>
-                    {/* Visible Order CTA. The whole card already navigates via the
-                        parent Link (to /restaurants/[slug] or orderUrl), so this is
-                        a styled span — not a nested anchor — to avoid invalid HTML. */}
-                    <span style={{ marginTop: 14, alignSelf: 'flex-start', background: GRAD, color: '#fff', fontSize: 13, fontWeight: 700, padding: '8px 16px', borderRadius: 999 }}>
-                      Order Now →
-                    </span>
-                  </div>
-                </Link>
-              )
-            })}
-          </div>
-        )}
-
-        {/* FAQ — plain server-rendered headings + paragraphs, every answer in
-            the HTML so it is indexable and matches the FAQPage JSON-LD above. */}
-        {city.faqs && city.faqs.length > 0 && (
-          <section style={{ marginTop: 56, maxWidth: 720 }}>
-            <h2 style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em', margin: '0 0 20px', lineHeight: 1.2 }}>
-              {city.name} Catering FAQ
-            </h2>
-            {city.faqs.map(f => (
-              <div key={f.q} style={{ borderTop: '1px solid #f0f0f0', padding: '16px 0' }}>
-                <h3 style={{ fontSize: 16, fontWeight: 700, color: DARK, margin: '0 0 6px' }}>{f.q}</h3>
-                <p style={{ fontSize: 15, lineHeight: 1.65, color: '#585786', margin: 0 }}>{f.a}</p>
+        <section className="ds-wrap ct-results" aria-label="Restaurants">
+          {restaurants.length === 0 ? (
+            <div className="ct-empty">
+              <p style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>We&apos;re expanding to {city.name} soon.</p>
+              <Link href="/fullmap" className="ds-btn" style={{ height: 44, padding: '0 22px', fontSize: 15 }}>Browse the catering map</Link>
+            </div>
+          ) : (
+            <>
+              <CardGrid items={restaurants.slice(0, 8)} />
+              {/* Specialist banner, after the first row(s) of results as on the board. */}
+              <div className="ct-banner">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 720 }}>
+                  <h2 className="ct-banner-h">Ordering for 100+ people?</h2>
+                  <p style={{ margin: 0, fontSize: 16, color: S.text2 }}>A catering specialist can build a menu across restaurants, handle dietary needs and coordinate setup.</p>
+                </div>
+                <a href="mailto:concierge@discocater.com" className="ds-btn" style={{ fontSize: 16, padding: '13px 24px' }}>Talk to a specialist</a>
               </div>
-            ))}
-          </section>
-        )}
+              {restaurants.length > 8 && <CardGrid items={restaurants.slice(8)} />}
+            </>
+          )}
+
+          {/* FAQ — plain server-rendered headings + paragraphs, every answer in
+              the HTML so it is indexable and matches the FAQPage JSON-LD above. */}
+          {city.faqs && city.faqs.length > 0 && (
+            <section className="ct-faq">
+              <h2 className="ct-faq-h">{city.name} Catering FAQ</h2>
+              {city.faqs.map(f => (
+                <div key={f.q} className="ct-faq-item">
+                  <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 6px' }}>{f.q}</h3>
+                  <p style={{ fontSize: 16, lineHeight: 1.65, color: S.text2, margin: 0 }}>{f.a}</p>
+                </div>
+              ))}
+            </section>
+          )}
+        </section>
       </main>
 
-      {/* Footer — Browse by City links are plain crawlable anchors. */}
-      <footer style={{ fontFamily: F, borderTop: '1px solid #f0f0f0', padding: '24px 24px 40px', maxWidth: 1120, margin: '0 auto' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-          <span style={{ fontSize: 13, color: '#727272' }}>Browse by City</span>
-          {CITY_FOOTER_LINKS.map((c, i) => (
-            <span key={c.slug} style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-              {i > 0 && <span style={{ fontSize: 13, color: '#ddd' }}>·</span>}
-              <Link href={`/${c.slug}`} style={{ fontSize: 13, color: '#727272', textDecoration: 'none' }}>{c.name}</Link>
-            </span>
-          ))}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 24, flexWrap: 'wrap' }}>
-          <a href="mailto:concierge@discocater.com" style={{ fontSize: 13, color: '#727272', textDecoration: 'none' }}>Contact</a>
-          <span style={{ fontSize: 13, color: '#ddd' }}>·</span>
-          <span style={{ fontSize: 13, color: '#ccc' }}>© 2026 Disco Cater</span>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   )
 }
+
+// Restaurant cards (City board): square photo, name, cuisine and area, "View menu".
+// The board's price-per-person / minimum line and dietary tags have no data behind
+// them on Disco, so they are not shown.
+function CardGrid({ items }: { items: CityRestaurant[] }) {
+  return (
+    <div className="ct-grid">
+      {items.map(r => {
+        // The on-site ordering page (/restaurants/[slug]) is the correct
+        // destination; the query already requires a slug.
+        const href = r.slug ? `/restaurants/${r.slug}` : '/fullmap'
+        const tag = (r.cuisine || '').split(',')[0]?.trim() || ''
+        return (
+          <article key={r.restaurant_reference} className="ct-card">
+            <div className="ct-card-img">
+              <Link href={href} tabIndex={-1} aria-hidden="true" style={{ display: 'block', width: '100%', height: '100%' }}>
+                {r.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={r.image} alt="" loading="lazy" />
+                ) : (
+                  <span className="ct-card-initial">{(r.name?.[0] || '·').toUpperCase()}</span>
+                )}
+              </Link>
+              {r.is_premium && <span className="ct-badge">Premium</span>}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+              <h3 className="ct-card-name"><Link href={href}>{r.name}</Link></h3>
+              <span style={{ fontSize: 15, color: S.text3 }}>{[tag, r.location].filter(Boolean).join(' • ')}</span>
+            </div>
+            <Link href={href} className="ds-btn ct-menu-btn" aria-label={`View the ${r.name} menu`}>
+              View menu
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 10h14M12 5l5 5-5 5" /></svg>
+            </Link>
+          </article>
+        )
+      })}
+    </div>
+  )
+}
+
+const CITY_CSS = `
+.ct { background: #fff; color: ${S.ink}; }
+.ct a { text-decoration: none; color: inherit; }
+.ct-title { padding-top: 40px; display: flex; flex-direction: column; gap: 14px; }
+.ct-crumb { color: ${S.text3} !important; text-decoration: underline !important; text-underline-offset: 3px; }
+.ct-h1 { margin: 0; font-weight: 700; font-size: 64px; line-height: 1; letter-spacing: -0.03em; }
+.ct-intro { margin: 0; font-size: 17px; line-height: 1.6; color: ${S.text2}; max-width: 760px; }
+.ct-results { padding-top: 36px; padding-bottom: 96px; display: flex; flex-direction: column; gap: 48px; }
+.ct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 48px 24px; }
+.ct-card { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ct-card-img { position: relative; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 6px; background: ${S.warm}; }
+.ct-card-img img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s ease; }
+.ct-card:hover .ct-card-img img { transform: scale(1.04); }
+.ct-card-initial { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 48px; font-weight: 700; color: ${S.text3}; }
+.ct-badge { position: absolute; top: 12px; left: 12px; font-size: 12px; font-weight: 700; background: #fff; color: ${S.ink}; border-radius: 999px; padding: 3px 10px; }
+.ct-card-name { margin: 0; font-weight: 700; font-size: 24px; line-height: 1.15; letter-spacing: -0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-card-name a:hover { color: ${S.accent}; }
+.ct-menu-btn { align-self: flex-start; padding: 12px 22px; font-size: 15px; }
+.ct-banner { background: ${S.soft}; border-radius: 6px; padding: 32px 36px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 40px; }
+.ct-banner-h { margin: 0; font-weight: 700; font-size: 30px; line-height: 1.1; letter-spacing: -0.03em; }
+.ct-empty { padding: 64px 24px; text-align: center; border: 1px dashed ${S.line3}; border-radius: 6px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.ct-faq { max-width: 760px; }
+.ct-faq-h { margin: 0 0 12px; font-weight: 700; font-size: 36px; line-height: 1.1; letter-spacing: -0.03em; }
+.ct-faq-item { border-top: 1px solid ${S.line}; padding: 18px 0; }
+@media (max-width: 768px) {
+  .ct-title { padding-top: 24px; }
+  .ct-h1 { font-size: 40px; }
+  .ct-results { padding-top: 28px; padding-bottom: 64px; gap: 36px; }
+  .ct-grid { grid-template-columns: 1fr; gap: 36px; }
+  .ct-menu-btn { align-self: stretch; height: 50px; padding: 0; }
+  .ct-banner { padding: 24px; }
+  .ct-banner-h { font-size: 24px; }
+  .ct-faq-h { font-size: 28px; }
+}
+`
