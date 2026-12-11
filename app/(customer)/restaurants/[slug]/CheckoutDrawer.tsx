@@ -67,6 +67,11 @@ interface Props {
   selDate: string
   selTime: string
   orderType: 'PICKUP' | 'DELIVERY'
+  // The types the cart's menu offers (menu.settings.menuAvailability via
+  // RestaurantClient's menuFulfilmentTypes). Backstop: an orderType outside this
+  // set is stated at the TOP of the drawer and blocks Place Order, instead of the
+  // customer filling everything in and the server refusing it.
+  offeredTypes?: ('PICKUP' | 'DELIVERY')[]
   // Restaurant-level delivery time-window setting ('exact' | '30_min' | '1_hour').
   // Display-only: delivery orders show the time as a range in the summary.
   deliveryOrderTimeWindows?: string
@@ -171,7 +176,7 @@ function fmtTime(t: string) {
 
 // ── Component ──────────────────────────────────────────────────────────────────
 export default function CheckoutDrawer({
-  fmRef, fmSlug, restaurantName, cart, selDate, selTime, orderType, deliveryOrderTimeWindows, includeUtensils = false,
+  fmRef, fmSlug, restaurantName, cart, selDate, selTime, orderType, offeredTypes, deliveryOrderTimeWindows, includeUtensils = false,
   addr, menuReference, subtotal, tipAmt, svcAmt, serviceChargePct = 0, minOrder, headcount, onHeadcount, hideHeadcount = false,
   isFirstParty = false, isDirectEntry = false, directEntryMethod = 'payment', funnelSessionId = '',
   onChangeAddress, onPromoChange, onClose,
@@ -570,7 +575,8 @@ export default function CheckoutDrawer({
 
   const taxIdValid = /^\d{6,12}$/.test(taxExemptId)
   const canApplyExempt = taxIdValid && !!taxExemptState
-  const canProceed = cart.length > 0 && !!selDate && !!selTime && (orderType === 'PICKUP' || (!!addr.line1 && !!addr.city && !!addr.state && !!addr.zip && addr.lat != null && addr.lng != null))
+  const typeNotOffered = !!offeredTypes && offeredTypes.length > 0 && !offeredTypes.includes(orderType)
+  const canProceed = cart.length > 0 && !!selDate && !!selTime && !typeNotOffered && (orderType === 'PICKUP' || (!!addr.line1 && !!addr.city && !!addr.state && !!addr.zip && addr.lat != null && addr.lng != null))
   const fmAddr: FmDeliveryAddr = {
     addressLine1: addr.line1,
     addressLine2: addr.line2 || '',
@@ -956,6 +962,7 @@ export default function CheckoutDrawer({
   // always leaves the button usable again. A ref rather than state: it must hold
   // between two clicks that land before any re-render.
   async function handlePlaceOrder() {
+    if (typeNotOffered) return // the cart's menu doesn't offer this type (banner at top says so)
     if (placeOrderLockRef.current) return
     placeOrderLockRef.current = true
     try {
@@ -1371,6 +1378,18 @@ export default function CheckoutDrawer({
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px' }}>
+          {typeNotOffered && (
+            <div role="alert" data-testid="checkout-fulfilment-mismatch"
+              style={{ background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: '#92400E', lineHeight: 1.5 }}>
+              {orderType === 'PICKUP'
+                ? 'This menu is delivery only \u2014 pickup isn\u2019t available.'
+                : 'This menu is pickup only \u2014 delivery isn\u2019t available.'}{' '}
+              <button type="button" onClick={onChangeAddress}
+                style={{ background: 'none', border: 'none', padding: 0, color: '#92400E', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13 }}>
+                Change to {orderType === 'PICKUP' ? 'delivery' : 'pickup'}
+              </button>
+            </div>
+          )}
           {/* Date / time / order-type pill (lifted from the old ReviewStep so the
               drawer is a single Review & Pay surface). */}
           <div style={{ padding: '0 0 14px', borderBottom: '1px solid #f4f4f4', marginBottom: 16 }}>
@@ -1723,7 +1742,7 @@ export default function CheckoutDrawer({
           {error && (
             <div style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: 8, padding: '10px 12px', marginBottom: 12, color: '#991B1B', fontSize: 13 }}>{error}</div>
           )}
-          <button onClick={handlePlaceOrder} disabled={step !== 'payment'}
+          <button onClick={handlePlaceOrder} disabled={step !== 'payment' || typeNotOffered}
             style={{ width: '100%', padding: '14px', background: BLUE, color: '#fff', border: 'none', borderRadius: 12, fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: F, boxShadow: '0 4px 14px rgba(91,111,232,0.25)', transition: 'all 0.15s' }}>
             {hideCard ? 'Send Invoice' : `Place Order · ${fmt$(payTotal)}`}
           </button>
