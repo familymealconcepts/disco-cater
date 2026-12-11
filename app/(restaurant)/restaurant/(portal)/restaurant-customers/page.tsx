@@ -18,6 +18,24 @@ interface Customer {
   // FM may include a last-order timestamp under one of a few names; read defensively.
   lastOrderDate?: string | null
   lastOrder?: string | null
+  // Disco-native only: how many of the listed locations they ordered from, and the
+  // latest one's name. Totals above are across all of them.
+  locationCount?: number
+  locationName?: string | null
+}
+
+// Present only when a Restaurant Owner is in "All Locations" (the API sets it).
+interface ListScope {
+  mode: 'all'
+  locations: number
+  totalLocations: number
+  excluded: string[]
+}
+
+function locationsLabel(c: Customer): string {
+  const n = c.locationCount ?? 0
+  if (n > 1) return `${n} locations`
+  return c.locationName || '—'
 }
 
 // Personal/consumer email domains → "Social"; everything else → "Corporate".
@@ -51,8 +69,8 @@ function fmtCurrency(n: number) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n || 0)
 }
 
-function exportCSV(customers: Customer[]) {
-  const header = ['Name', 'Email', 'Type', 'Phone', 'Orders', 'Last Order', 'Total Spend']
+function exportCSV(customers: Customer[], withLocations: boolean) {
+  const header = ['Name', 'Email', 'Type', 'Phone', 'Orders', 'Last Order', 'Total Spend', ...(withLocations ? ['Locations'] : [])]
   const rows = customers.map(c => [
     c.username,
     c.email,
@@ -61,6 +79,7 @@ function exportCSV(customers: Customer[]) {
     String(c.numberOfOrders),
     c.lastOrderDate || c.lastOrder || '',
     String(c.totalspend),
+    ...(withLocations ? [locationsLabel(c)] : []),
   ])
   const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
   const blob = new Blob([csv], { type: 'text/csv' })
@@ -83,6 +102,10 @@ export default function CustomersPage() {
   const [sortKey, setSortKey] = useState<SortKey>('lastOrder')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
   const [typeFilter, setTypeFilter] = useState<'all' | 'Social' | 'Corporate'>('all')
+  const [scope, setScope] = useState<ListScope | null>(null)
+  const [exportScope, setExportScope] = useState<'all' | 'page'>('all')
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Filter (by customer type) + sort happen client-side over the loaded page.
@@ -93,8 +116,8 @@ export default function CustomersPage() {
     setSortDir(key === 'name' || key === 'email' || key === 'type' ? 'asc' : 'desc')
   }
 
-  const displayed = (() => {
-    const filtered = typeFilter === 'all' ? customers : customers.filter(c => custType(c.email) === typeFilter)
+  const sortAndFilter = (list: Customer[]): Customer[] => {
+    const filtered = typeFilter === 'all' ? list : list.filter(c => custType(c.email) === typeFilter)
     const dir = sortDir === 'asc' ? 1 : -1
     const cmp = (a: Customer, b: Customer): number => {
       switch (sortKey) {
@@ -108,7 +131,37 @@ export default function CustomersPage() {
       }
     }
     return [...filtered].sort(cmp)
-  })()
+  }
+  const displayed = sortAndFilter(customers)
+  const showLocations = scope !== null
+
+  // Export. "Current page" = the rows on screen. "All" (default) = every customer
+  // matching the current search and type filter across the whole list, fetched in
+  // pages of 200 (the API's cap), in the same order the table uses.
+  async function runExport() {
+    setExportError('')
+    if (exportScope === 'page') { exportCSV(displayed, showLocations); return }
+    setExporting(true)
+    try {
+      const all: Customer[] = []
+      for (let p = 0; ; p++) {
+        const params = new URLSearchParams({ page: String(p), size: '200' })
+        if (search) params.set('search', search)
+        const res = await fetch(`/api/restaurant/customers?${params}`)
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const d = await res.json()
+        const chunk: Customer[] = d.content || []
+        all.push(...chunk)
+        const totalEl = Number(d.totalElements) || 0
+        if (chunk.length === 0 || all.length >= totalEl || p > 500) break
+      }
+      exportCSV(sortAndFilter(all), showLocations)
+    } catch {
+      setExportError('Export failed — nothing was downloaded. Please try again.')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const sortArrow = (key: SortKey) => (sortKey === key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ' ↕')
 
@@ -121,6 +174,7 @@ export default function CustomersPage() {
       const d = await res.json()
       setCustomers(d.content || [])
       setTotal(d.totalElements || 0)
+      setScope(d.scope?.mode === 'all' ? d.scope as ListScope : null)
     }
     setLoading(false)
   }, [page, size, search])
@@ -150,18 +204,53 @@ export default function CustomersPage() {
     <div style={{ padding: '28px 32px', fontFamily: F, background: PAGE_BG, minHeight: '100vh' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <h1 style={{ fontSize: 22, fontWeight: 700, color: DARK, margin: 0 }}>Customers</h1>
-        <button
-          onClick={() => exportCSV(displayed)}
-          disabled={displayed.length === 0}
-          style={{
-            padding: '8px 16px', background: '#fff', border: '1px solid #ddd', borderRadius: 8,
-            fontSize: 13, cursor: customers.length === 0 ? 'default' : 'pointer', fontFamily: F,
-            color: DARK, fontWeight: 500, opacity: customers.length === 0 ? 0.5 : 1,
-          }}
-        >
-          Export CSV
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <select
+            aria-label="Export which customers"
+            data-testid="export-scope"
+            value={exportScope}
+            onChange={e => setExportScope(e.target.value as 'all' | 'page')}
+            style={{
+              border: '1px solid #ddd', borderRadius: 8, padding: '8px 10px',
+              fontSize: 13, fontFamily: F, background: '#fff', outline: 'none', color: DARK,
+            }}
+          >
+            <option value="all">All customers</option>
+            <option value="page">Current page</option>
+          </select>
+          <button
+            data-testid="export-csv"
+            onClick={runExport}
+            disabled={exporting || customers.length === 0}
+            style={{
+              padding: '8px 16px', background: '#fff', border: '1px solid #ddd', borderRadius: 8,
+              fontSize: 13, cursor: exporting || customers.length === 0 ? 'default' : 'pointer', fontFamily: F,
+              color: DARK, fontWeight: 500, opacity: exporting || customers.length === 0 ? 0.5 : 1,
+            }}
+          >
+            {exporting ? 'Exporting…' : 'Export CSV'}
+          </button>
+        </div>
       </div>
+      {exportError && (
+        <div role="alert" style={{ fontSize: 13, color: '#C62828', margin: '-8px 0 12px' }}>{exportError}</div>
+      )}
+
+      {scope && (
+        <div data-testid="customers-scope-note" style={{
+          fontSize: 13, color: '#555', background: '#fff', border: '1px solid #eee', borderRadius: 10,
+          padding: '10px 14px', marginBottom: 16, lineHeight: 1.5,
+        }}>
+          Showing customers from all {scope.locations} location{scope.locations === 1 ? '' : 's'} you manage on Disco.
+          Orders, Last Order and Total Spend are totals across those locations.
+          {scope.excluded.length > 0 && (
+            <div data-testid="customers-excluded-note" style={{ marginTop: 6, color: '#8A5A00' }}>
+              Not included: {scope.excluded.join(', ')}. {scope.excluded.length === 1 ? 'This location still takes' : 'These locations still take'} orders
+              through FamilyMeal, so {scope.excluded.length === 1 ? 'its' : 'their'} customers aren&apos;t in Disco yet. Pick {scope.excluded.length === 1 ? 'it' : 'one'} in the location switcher to see {scope.excluded.length === 1 ? 'its' : 'that location\'s'} customers.
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Search + Page size */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
@@ -212,19 +301,20 @@ export default function CustomersPage() {
               <th style={{ ...sortHead, textAlign: 'right' }} onClick={() => toggleSort('orders')}>Orders{sortArrow('orders')}</th>
               <th style={{ ...sortHead, textAlign: 'right' }} onClick={() => toggleSort('lastOrder')}>Last Order{sortArrow('lastOrder')}</th>
               <th style={{ ...sortHead, textAlign: 'right' }} onClick={() => toggleSort('spend')}>Total Spend{sortArrow('spend')}</th>
+              {showLocations && <th style={colHead}>Locations</th>}
             </tr>
           </thead>
           <tbody>
             {loading && (
-              <tr><td colSpan={7} style={{ padding: 32, textAlign: 'center', color: '#aaa', fontSize: 13 }}>Loading…</td></tr>
+              <tr><td colSpan={showLocations ? 8 : 7} style={{ padding: 32, textAlign: 'center', color: '#aaa', fontSize: 13 }}>Loading…</td></tr>
             )}
             {!loading && displayed.length === 0 && (
-              <tr><td colSpan={7} style={{ padding: 32, textAlign: 'center', color: '#aaa', fontSize: 13 }}>No customers found</td></tr>
+              <tr><td colSpan={showLocations ? 8 : 7} style={{ padding: 32, textAlign: 'center', color: '#aaa', fontSize: 13 }}>No customers found</td></tr>
             )}
             {displayed.map(c => (
               <tr
                 key={c.customerReference}
-                onClick={() => router.push(`/restaurant/restaurant-customers/${c.customerReference}`)}
+                onClick={() => router.push(`/restaurant/restaurant-customers/${encodeURIComponent(c.customerReference)}`)}
                 style={{ cursor: 'pointer', borderTop: '1px solid #f5f5f5', transition: 'background 0.1s' }}
                 onMouseEnter={e => (e.currentTarget.style.background = '#fafafa')}
                 onMouseLeave={e => (e.currentTarget.style.background = '')}
@@ -236,6 +326,7 @@ export default function CustomersPage() {
                 <td style={{ ...cell, textAlign: 'right' }}>{c.numberOfOrders ?? 0}</td>
                 <td style={{ ...cell, textAlign: 'right' }}>{fmtDate(c.lastOrderDate || c.lastOrder)}</td>
                 <td style={{ ...cell, textAlign: 'right' }}>{fmtCurrency(c.totalspend)}</td>
+                {showLocations && <td style={cell} data-testid="customer-locations">{locationsLabel(c)}</td>}
               </tr>
             ))}
           </tbody>
