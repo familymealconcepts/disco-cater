@@ -361,7 +361,7 @@ const HOME_CSS = `
 /* Page guardrails (Peter, Dec 10): more side margin than the site default, growing with
    the window like ezcater.com / theinfatuation.com. The hero uses the same outer edge; its text
    is right-aligned within its column (Peter, Dec 11). */
-.hm { --hm-gut: clamp(24px, 5vw, 88px); --hm-head: 55px; --hm-peek: 150px; }
+.hm { --hm-gut: clamp(24px, 5vw, 88px); --hm-head: 55px; --hm-peek: 190px; } /* +40px: the space the 15%-smaller headline frees (Dec 11) */
 .hm .ds-wrap, .hm ~ .sf .ds-wrap { padding-left: var(--hm-gut); padding-right: var(--hm-gut); }
 .hm ~ .sf { --hm-gut: clamp(24px, 5vw, 88px); }
 
@@ -374,7 +374,7 @@ const HOME_CSS = `
 .hm-hero-left { container-type: inline-size; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: 10px; padding: 0 0 108px; }
 /* Always larger than .hm-h2 (Peter, Dec 11): sized from the column so the longest line,
    "You've got great" (about 7.2em), fills it without overflowing. */
-.hm-h1 { margin: 0; font-weight: 700; font-size: min(13.2cqi, 84px); line-height: 0.95; letter-spacing: -0.03em; }
+.hm-h1 { margin: 0; font-weight: 700; font-size: min(11.22cqi, 71.4px); /* 85% of the Dec 10 size (Peter, Dec 11) */ line-height: 0.95; letter-spacing: -0.03em; }
 .hm-l { display: block; white-space: nowrap; }
 .hm-lede { margin: 2px 0 0; font-size: 19px; line-height: 1.45; color: ${SITE.text2}; max-width: 27em; }
 .hm-see-all { margin: 0; font-size: 15px; font-weight: 700; }
@@ -450,7 +450,7 @@ const HOME_CSS = `
   .hm, .hm ~ .sf { --hm-gut: 20px; }
   .hm-hero-in { height: auto; display: flex; flex-direction: column; gap: 0; padding: 24px 16px 28px; }
   .hm-hero-left { padding: 0 4px 20px; gap: 12px; }
-  .hm-h1 { font-size: min(44px, 11.4vw); }
+  .hm-h1 { font-size: min(37.4px, 9.69vw); }
   .hm-lede { margin: 0; font-size: 18px; max-width: 30ch; }
   .hm-desk { display: none; }
   .hm-hero-photo { height: auto; aspect-ratio: 4 / 3; }
