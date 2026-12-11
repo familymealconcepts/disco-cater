@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatOrderDay } from '../../../../../lib/order-time'
+import { customerType as custType, type CustomerSortKey } from '../../../../../lib/customers/customer-type'
 
 const F = "'DM Sans', sans-serif"
 const DARK = '#1A1028'
@@ -38,18 +39,7 @@ function locationsLabel(c: Customer): string {
   return c.locationName || '—'
 }
 
-// Personal/consumer email domains → "Social"; everything else → "Corporate".
-// Mirrors the admin manage-customers heuristic.
-const PERSONAL_DOMAINS = new Set([
-  'gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'aol.com', 'icloud.com',
-  'me.com', 'msn.com', 'live.com', 'mac.com', 'ymail.com', 'rocketmail.com',
-  'googlemail.com', 'protonmail.com', 'proton.me', 'comcast.net', 'verizon.net',
-  'att.net', 'sbcglobal.net', 'cox.net', 'charter.net', 'earthlink.net', 'optonline.net',
-])
-function custType(email?: string): 'Corporate' | 'Social' {
-  const d = (email || '').split('@')[1]?.toLowerCase().trim()
-  return d && PERSONAL_DOMAINS.has(d) ? 'Social' : 'Corporate'
-}
+// Type (Social/Corporate): lib/customers/customer-type.ts, shared with the API.
 function lastOrderTs(c: Customer): number {
   const raw = c.lastOrderDate || c.lastOrder
   if (!raw) return 0
@@ -63,7 +53,7 @@ function fmtDate(raw?: string | null): string {
   return formatOrderDay(raw) || '—'
 }
 
-type SortKey = 'name' | 'email' | 'type' | 'orders' | 'lastOrder' | 'spend'
+type SortKey = CustomerSortKey
 
 function fmtCurrency(n: number) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n || 0)
@@ -103,17 +93,29 @@ export default function CustomersPage() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
   const [typeFilter, setTypeFilter] = useState<'all' | 'Social' | 'Corporate'>('all')
   const [scope, setScope] = useState<ListScope | null>(null)
+  // Disco lists are sorted + type-filtered by the API over the whole result
+  // (serverSorted). FamilyMeal-backed lists still come unsorted from FamilyMeal, so
+  // for those the page keeps sorting/filtering the loaded rows, as before.
+  const [serverSorted, setServerSorted] = useState(false)
   const [exportScope, setExportScope] = useState<'all' | 'page'>('all')
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // Filter (by customer type) + sort happen client-side over the loaded page.
+  // Changing the sort or the type filter goes back to page 1: the order of the
+  // whole list changed, so "page 3" no longer means the same rows.
   function toggleSort(key: SortKey) {
+    setPage(0)
     if (sortKey === key) { setSortDir(d => (d === 'asc' ? 'desc' : 'asc')); return }
     setSortKey(key)
     // Text columns default A→Z; numeric/date columns default high→recent first.
     setSortDir(key === 'name' || key === 'email' || key === 'type' ? 'asc' : 'desc')
+  }
+  function listParams(p: number, s: number, q: string): URLSearchParams {
+    const params = new URLSearchParams({ page: String(p), size: String(s), sort: sortKey, dir: sortDir })
+    if (typeFilter !== 'all') params.set('type', typeFilter)
+    if (q) params.set('search', q)
+    return params
   }
 
   const sortAndFilter = (list: Customer[]): Customer[] => {
@@ -132,7 +134,7 @@ export default function CustomersPage() {
     }
     return [...filtered].sort(cmp)
   }
-  const displayed = sortAndFilter(customers)
+  const displayed = serverSorted ? customers : sortAndFilter(customers)
   const showLocations = scope !== null
 
   // Export. "Current page" = the rows on screen. "All" (default) = every customer
@@ -145,8 +147,7 @@ export default function CustomersPage() {
     try {
       const all: Customer[] = []
       for (let p = 0; ; p++) {
-        const params = new URLSearchParams({ page: String(p), size: '200' })
-        if (search) params.set('search', search)
+        const params = listParams(p, 200, search)
         const res = await fetch(`/api/restaurant/customers?${params}`)
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         const d = await res.json()
@@ -155,7 +156,7 @@ export default function CustomersPage() {
         const totalEl = Number(d.totalElements) || 0
         if (chunk.length === 0 || all.length >= totalEl || p > 500) break
       }
-      exportCSV(sortAndFilter(all), showLocations)
+      exportCSV(serverSorted ? all : sortAndFilter(all), showLocations)
     } catch {
       setExportError('Export failed — nothing was downloaded. Please try again.')
     } finally {
@@ -167,17 +168,16 @@ export default function CustomersPage() {
 
   const load = useCallback(async (p = page, s = size, q = search) => {
     setLoading(true)
-    const params = new URLSearchParams({ page: String(p), size: String(s) })
-    if (q) params.set('search', q)
-    const res = await fetch(`/api/restaurant/customers?${params}`)
+    const res = await fetch(`/api/restaurant/customers?${listParams(p, s, q)}`)
     if (res.ok) {
       const d = await res.json()
       setCustomers(d.content || [])
       setTotal(d.totalElements || 0)
       setScope(d.scope?.mode === 'all' ? d.scope as ListScope : null)
+      setServerSorted(d.serverSorted === true)
     }
     setLoading(false)
-  }, [page, size, search])
+  }, [page, size, search, sortKey, sortDir, typeFilter]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { load() }, [load])
 
@@ -266,7 +266,7 @@ export default function CustomersPage() {
         />
         <select
           value={typeFilter}
-          onChange={e => setTypeFilter(e.target.value as 'all' | 'Social' | 'Corporate')}
+          onChange={e => { setTypeFilter(e.target.value as 'all' | 'Social' | 'Corporate'); setPage(0) }}
           style={{
             border: '1.5px solid #e0e0e0', borderRadius: 8, padding: '8px 10px',
             fontSize: 13, fontFamily: F, background: '#fff', outline: 'none', color: DARK,
