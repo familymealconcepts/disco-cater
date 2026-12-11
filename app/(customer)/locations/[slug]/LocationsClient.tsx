@@ -112,7 +112,7 @@ export default function LocationsClient({ title, logo, cuisine, heroImage, locat
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <section className="lp-top ds-wrap">
         <nav className="lp-crumb" aria-label="Breadcrumb">
-          <a href="/" className="ds-link">Home</a><span aria-hidden="true">/</span><span aria-current="page">{title}</span>
+          <span>Home</span><span aria-hidden="true">/</span><span aria-current="page">{title}</span>
         </nav>
         <div className="lp-hero">
           <div className="lp-hero-text">
@@ -220,7 +220,7 @@ const CSS = `
 .lp .ds-wrap { padding-left: var(--lp-gut); padding-right: var(--lp-gut); }
 .lp-top { padding-top: 28px; padding-bottom: 48px; }
 .lp-crumb { display: flex; gap: 10px; align-items: center; font-size: 15px; color: ${SITE.muted}; margin-bottom: 28px; }
-.lp-crumb a { color: ${SITE.text3}; }
+.lp-crumb > span:first-child { color: ${SITE.text3}; }
 .lp-crumb [aria-current] { color: ${SITE.ink}; font-weight: 600; }
 .lp-hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 56px; align-items: center; }
 .lp-hero-text { min-width: 0; display: flex; flex-direction: column; gap: 22px; }

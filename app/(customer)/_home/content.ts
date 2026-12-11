@@ -28,7 +28,7 @@ export const FEATURED = [
   {
     name: 'Two Hands',
     loc: 'Breakfast & Lunch • Multiple Locations',
-    href: '/fullmap?search=Two%20Hands',
+    href: '/locations/twohands', // the brand's own page: all eight locations
     img: 'https://xijhnu5bnpn3vu8c.public.blob.vercel-storage.com/fm-item-images/9323661055835b3b96d6063f17a7d3dd47b8d8615597df86fbd1ec52cbbb6e89.png',
     alt: 'A Two Hands breakfast sandwich platter',
   },
