@@ -5,8 +5,10 @@ import { SITE } from './site/theme'
 
 // The one site footer. Peter (Dec 10 review): "Match the footer to the For Restaurants
 // page", so this is that page's footer (the three-column MarketingFooter on main):
-// wordmark + line + copyright | two link columns | newsletter + concierge email.
-// "Your Privacy Choices" is kept from main's homepage footer: it is the opt-out link.
+// wordmark + line + copyright | two link columns | newsletter.
+// Peter (Dec 11): no "Your Privacy Choices" link and no concierge address here. The CCPA/CPRA
+// opt-out ("Do Not Sell or Share My Personal Information") is its own section at the top of the
+// Privacy Policy (/privacy#do-not-sell-or-share), and /privacy-choices still works.
 const COL_A = [
   { href: '/about', label: 'About us' },
   { href: '/faq', label: 'FAQ' },
@@ -16,7 +18,6 @@ const COL_A = [
 const COL_B = [
   { href: '/terms', label: 'Terms' },
   { href: '/privacy', label: 'Privacy policy' },
-  { href: '/privacy-choices', label: 'Your Privacy Choices' },
   { href: '/accessibility', label: 'Accessibility' },
   { href: '/contact?source=careers', label: 'Careers' },
 ]
@@ -59,10 +60,6 @@ export default function SiteFooter() {
           <p style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>Stay in the loop</p>
           <p style={{ margin: 0, fontSize: 14, color: SITE.text3 }}>New restaurants on Disco, delivered to your inbox.</p>
           <NewsletterSignup />
-          <p style={{ margin: '10px 0 0', display: 'flex', alignItems: 'center', gap: 12, fontSize: 15 }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg>
-            <a href="mailto:concierge@discocater.com">concierge@discocater.com</a>
-          </p>
         </div>
       </div>
     </footer>

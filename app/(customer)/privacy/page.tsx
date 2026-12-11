@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import LegalShell from '../_legal/LegalShell'
 // The label is also the version recorded when a new partner accepts (lib/legal/merchant-order-form.ts).
 import { PRIVACY_VERSION_LABEL } from '../../../lib/legal/merchant-order-form'
+import PrivacyChoicesSwitch from '../privacy-choices/PrivacyChoicesSwitch'
 
 export const metadata: Metadata = {
   title: 'Privacy Policy — Disco Cater',
@@ -20,6 +21,33 @@ export default function PrivacyPage() {
         services, or otherwise interact with us (collectively, the &ldquo;Services&rdquo;). By using the
         Services, you agree to the practices described in this Policy.
       </p>
+
+      {/* The CCPA/CPRA opt-out. Its own section at the top, not a line in VI (Peter, Dec 11):
+          the footer no longer links "Your Privacy Choices", so this is where it is reached. */}
+      <section
+        id="do-not-sell-or-share"
+        aria-labelledby="do-not-sell-or-share-title"
+        style={{ margin: '28px 0 8px', padding: '20px 24px 6px', border: '1px solid #e2dcea', borderRadius: 10, background: '#faf8fc' }}
+      >
+        <h2 id="do-not-sell-or-share-title" style={{ marginTop: 0 }}>Do Not Sell or Share My Personal Information</h2>
+        <p>
+          We work with advertising partners (Google, Meta and LinkedIn) to show and measure our ads. Under
+          California law, this can count as &ldquo;selling&rdquo; or &ldquo;sharing&rdquo; personal
+          information. You can opt out at any time with this switch:
+        </p>
+        <PrivacyChoicesSwitch />
+        <p>
+          When you opt out, we do not load the Meta Pixel, the LinkedIn Insight Tag or RB2B and
+          Apollo.io&rsquo;s website tracker, and we tell Google not to use your visit for advertising. Your
+          choice is saved in this browser. If your browser sends a Global Privacy Control (GPC) signal, we
+          treat it as an opt-out automatically.
+        </p>
+        <p>
+          To have your email address removed from the customer lists we share with advertising partners,
+          email <a href="mailto:concierge@discocater.com">concierge@discocater.com</a>. More choices are
+          in Section VI, &ldquo;<a href="#your-privacy-choices">Your Privacy Choices</a>.&rdquo;
+        </p>
+      </section>
 
       {/* I */}
       <h2>I. Information We Collect and Use</h2>
@@ -111,10 +139,11 @@ export default function PrivacyPage() {
 
       {/* VI */}
       <h2 id="your-privacy-choices">VI. Your Privacy Choices</h2>
-      <p>You can opt out of advertising and visitor identification on our site in three ways:</p>
+      <p>You can opt out of advertising and visitor identification on our site in these ways:</p>
       <ul>
         <li><strong>Cookie banner.</strong> Choose Decline in the banner on your first visit, or change your choice later on the <a href="/privacy-choices">Your Privacy Choices</a> page. Declining keeps Microsoft Clarity, RB2B and Apollo.io&rsquo;s website tracker off.</li>
-        <li><strong>Your Privacy Choices page.</strong> Turn on the switch at <a href="/privacy-choices">discocater.com/privacy-choices</a>. Your choice is saved in that browser, so set it again if you clear your browser data or use another browser or device.</li>
+        <li><strong>Do Not Sell or Share.</strong> Turn on the switch in <a href="#do-not-sell-or-share">Do Not Sell or Share My Personal Information</a> at the top of this Policy.</li>
+        <li><strong>Your Privacy Choices page.</strong> Or turn on the same switch at <a href="/privacy-choices">discocater.com/privacy-choices</a>. Your choice is saved in that browser, so set it again if you clear your browser data or use another browser or device.</li>
         <li><strong>Global Privacy Control.</strong> If your browser or an extension sends a Global Privacy Control (GPC) signal, we treat it as the same opt-out, and as declining optional cookies.</li>
       </ul>
       <p>

@@ -7,7 +7,7 @@ export const HERO_IMAGE = {
   src: '/images/home/hero-two-hands.jpg',
   alt: 'A pretzel-bun chicken sandwich, a salmon grain bowl, chilli fries and a cocktail on a table',
   position: '50% 80%',
-  badge: 'Two Hands',
+  badge: 'Two Hands Catering',
 }
 
 /** Background behind "Our premium partners are hand-picked". */
@@ -48,25 +48,33 @@ export const FEATURED = [
   },
 ]
 
-/** Partner logos: transparent cut-outs in each brand's own colours (Peter, Dec 10),
- *  in public/images/home/partners/. Apollo Bagels, Brown Bag and Rosemary's are cut
- *  from the restaurants' own logo files in Disco.
- *
- *  PLACEHOLDER-* files are STAND-INS, cut by us from FamilyMeal profile images (white
- *  lettering on a solid square) and coloured by eye. Swap each for the restaurant's
- *  real logo file when it arrives:
- *    PLACEHOLDER-mile-end.png    Mile End Delicatessen  (lettering coloured near-black)
- *    PLACEHOLDER-black-seed.png  Black Seed Bagels      (lettering coloured near-black)
- *    PLACEHOLDER-fish-cheeks.png Fish Cheeks            (lettering coloured their square's blue, #014085)
+/** Partner logos: transparent logos in each brand's own colours, in public/images/home/partners/,
+ *  trimmed to their edges (Peter, Dec 10-11). Premium NYC restaurants only, no duplicates.
+ *  Where each came from:
+ *    apollo-bagels.png, brown-bag.png  Disco's stored logo (disco_restaurant_cache.icon_url)
+ *    rosemarys.png                     the logo Rosemary's uploaded to Disco (partner-logos/)
+ *    mile-end.png       Mile End's own site, mileenddeli.com (header logo, served by Popmenu)
+ *    black-seed.png     Black Seed's own shop, shipping.blackseedbagels.com (header logo; the main
+ *                       site's copy is white, invisible on this page)
+ *    fish-cheeks.png    Fish Cheeks' own site, fishcheeksnyc.com (header logo, served by BentoBox)
+ *    katzs.png, son-del-north.png, pecking-house.png, miss-ada.png, gertie.png, purslane.png
+ *                       Disco's stored logo (icon_url), already transparent
+ *  Nothing here is a stand-in: the three PLACEHOLDER-* cut-outs were replaced Dec 11.
  */
 const LOGO_DIR = '/images/home/partners'
 export const PARTNER_LOGOS = [
   { alt: 'Apollo Bagels', src: `${LOGO_DIR}/apollo-bagels.png` },
   { alt: 'Rosemary’s', src: `${LOGO_DIR}/rosemarys.png` },
   { alt: 'Brown Bag Sandwich Co.', src: `${LOGO_DIR}/brown-bag.png` },
-  { alt: 'Mile End Delicatessen', src: `${LOGO_DIR}/PLACEHOLDER-mile-end.png` },
-  { alt: 'Black Seed Bagels', src: `${LOGO_DIR}/PLACEHOLDER-black-seed.png` },
-  { alt: 'Fish Cheeks', src: `${LOGO_DIR}/PLACEHOLDER-fish-cheeks.png` },
+  { alt: 'Mile End Delicatessen', src: `${LOGO_DIR}/mile-end.png` },
+  { alt: 'Black Seed Bagels', src: `${LOGO_DIR}/black-seed.png` },
+  { alt: 'Fish Cheeks', src: `${LOGO_DIR}/fish-cheeks.png` },
+  { alt: 'Katz’s Delicatessen', src: `${LOGO_DIR}/katzs.png` },
+  { alt: 'Son del North', src: `${LOGO_DIR}/son-del-north.png` },
+  { alt: 'Pecking House', src: `${LOGO_DIR}/pecking-house.png` },
+  { alt: 'Miss Ada', src: `${LOGO_DIR}/miss-ada.png` },
+  { alt: 'GERTIE', src: `${LOGO_DIR}/gertie.png` },
+  { alt: 'Purslane', src: `${LOGO_DIR}/purslane.png` },
 ]
 
 export const STEPS = [

@@ -4,7 +4,9 @@ import Link from 'next/link'
 import { BRAND, MARKETING_CSS, PARTNER_LOGIN_HREF } from '../_marketing/brand'
 import MarketingFooter from '../_marketing/MarketingFooter'
 import GlobalHeader from '../../components/GlobalHeader'
-import { HERO_IMAGE, FAQ_IMAGE, WHY, RESTAURANT_TILES, TOOLS, STEPS, FAQS } from './content'
+import { FAQ_IMAGE, WHY, RESTAURANT_TILES, TOOLS, STEPS, FAQS } from './content'
+// The hero is the homepage's "By invitation" photo, read from the same setting so the two stay one image (Peter, Dec 11).
+import { PARTNERS_BACKGROUND } from '../_home/content'
 
 export const metadata: Metadata = {
   title: 'For Restaurants — Disco Cater',
@@ -17,6 +19,11 @@ const CONTACT_HREF = '/contact?source=for-restaurants'
 const PAGE_CSS = `
 .fr-nav a:hover { color: ${BRAND.button}; }
 .fr-hero-inner { min-height: 560px; }
+/* "Existing partner log in", much bolder (Peter, Dec 11): a solid pill, not a hairline outline. */
+.fr-login { border: 2px solid ${BRAND.dark}; background: ${BRAND.dark}; color: #fff !important; font-weight: 800; font-size: 17px; }
+.fr-login:hover { background: #000; border-color: #000; }
+.fr-login-on-dark { border-color: #fff; background: #fff; color: ${BRAND.dark} !important; }
+.fr-login-on-dark:hover { background: rgba(255,255,255,0.88); border-color: rgba(255,255,255,0.88); }
 .fr-why { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
 .fr-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px 20px; width: 100%; }
 .fr-tile { flex: 0 0 calc((100% - 120px) / 7); min-width: 0; }
@@ -65,7 +72,7 @@ export default function ForRestaurantsPage() {
 
       <main id="main-content">
         <section aria-labelledby="fr-title" style={{ position: 'relative', overflow: 'hidden', background: BRAND.dark, color: '#fff' }}>
-          <Image src={HERO_IMAGE.src} alt={HERO_IMAGE.alt} fill priority sizes="100vw" style={{ objectFit: 'cover', objectPosition: '60% 55%' }} />
+          <Image src={PARTNERS_BACKGROUND.src} alt="" fill priority sizes="100vw" style={{ objectFit: 'cover', objectPosition: PARTNERS_BACKGROUND.position }} />
           <span aria-hidden="true" className="fr-hero-overlay" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(26,16,40,0.88) 0%, rgba(26,16,40,0.7) 50%, rgba(26,16,40,0.3) 100%)' }} />
           <div className="mk-wrap fr-hero-inner" style={{ position: 'relative', paddingTop: 40, paddingBottom: 40, display: 'flex', alignItems: 'center' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 633 }}>
@@ -74,7 +81,7 @@ export default function ForRestaurantsPage() {
               <p className="fr-hero-sub" style={{ margin: 0, fontSize: 19, color: 'rgba(255,255,255,0.92)', maxWidth: '46ch' }}>Predictable, recurring, high-margin catering orders from offices and hosts, on your terms.</p>
               <div className="fr-hero-btns" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>
                 <Link href={CONTACT_HREF} className="mk-btn">Get in touch<Arrow /></Link>
-                <Link href={PARTNER_LOGIN_HREF} className="mk-btn-outline" style={{ color: '#fff' }}>Existing partner log in</Link>
+                <Link href={PARTNER_LOGIN_HREF} className="mk-btn-outline fr-login fr-login-on-dark">Existing partner log in<Arrow /></Link>
               </div>
             </div>
           </div>
@@ -191,7 +198,7 @@ export default function ForRestaurantsPage() {
             <p style={{ margin: 0, fontSize: 19, color: BRAND.body, maxWidth: '46ch' }}>Join the restaurants already catering with Disco.</p>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 8 }}>
               <Link href={CONTACT_HREF} className="mk-btn">Get in touch<Arrow /></Link>
-              <Link href={PARTNER_LOGIN_HREF} className="mk-btn-outline">Existing partner log in</Link>
+              <Link href={PARTNER_LOGIN_HREF} className="mk-btn-outline fr-login">Existing partner log in<Arrow /></Link>
             </div>
           </div>
         </section>

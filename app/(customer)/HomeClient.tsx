@@ -155,9 +155,9 @@ export default function HomeClient() {
               {/* Fixed size and fixed line breaks (Peter, Dec 10). "NYC" is for every visitor. */}
               <h1 id="hm-title" className="hm-h1">
                 <span className="hm-l">You’ve got great</span>
-                <span className="hm-l hm-in">taste, NYC.</span>
+                <span className="hm-l">taste, NYC.</span>
                 <span className="hm-l">So should your</span>
-                <span className="hm-l hm-in">catering.</span>
+                <span className="hm-l">catering.</span>
               </h1>
               <p className="hm-lede">Order catering from New York’s best premium restaurants, for the office, the party and everything in between.</p>
               <p className="hm-see-all hm-desk"><Link href={ALL_RESTAURANTS_HREF}>See all restaurants →</Link></p>
@@ -352,13 +352,15 @@ function Arrow() {
 const HOME_CSS = `
 .hm { background: #fff; color: ${SITE.ink}; font-size: 16px; line-height: 1.5; }
 .hm a { text-decoration: none; }
-.hm-h2 { margin: 0; font-weight: 700; font-size: 60px; line-height: 1; letter-spacing: -0.03em; }
+/* 52px from 1200 up, scaling down below (Peter, Dec 11): the hero headline (about 69px at 1200)
+   must read clearly larger, and the hero must still leave a peek of this module. */
+.hm-h2 { margin: 0; font-weight: 700; font-size: min(52px, 4.34vw); line-height: 1; letter-spacing: -0.03em; }
 .hm-h2-sm { font-size: 48px; line-height: 1.05; }
 .hm-sub { margin: 0; font-size: 19px; color: ${SITE.text2}; }
 
 /* Page guardrails (Peter, Dec 10): more side margin than the site default, growing with
-   the window like ezcater.com / theinfatuation.com. The hero uses the same edge, so its
-   content left-aligns with "NOW ON DISCO". */
+   the window like ezcater.com / theinfatuation.com. The hero uses the same outer edge; its text
+   is right-aligned within its column (Peter, Dec 11). */
 .hm { --hm-gut: clamp(24px, 5vw, 88px); --hm-head: 55px; --hm-peek: 150px; }
 .hm .ds-wrap, .hm ~ .sf .ds-wrap { padding-left: var(--hm-gut); padding-right: var(--hm-gut); }
 .hm ~ .sf { --hm-gut: clamp(24px, 5vw, 88px); }
@@ -366,17 +368,20 @@ const HOME_CSS = `
 /* Hero: fills the window less a peek of the next module (the eyebrow and headline of
    "Your favorites"), so it grows on big screens while the modules below stay fixed. */
 .hm-hero { border-bottom: 1px solid ${SITE.line}; }
-.hm-hero-in { position: relative; box-sizing: border-box; max-width: ${SITE.maxWidth}px; margin: 0 auto; padding: 20px var(--hm-gut) 20px; height: max(470px, calc(100svh - var(--hm-head) - var(--hm-peek))); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: minmax(0, 1fr); gap: 40px; }
-.hm-hero-left { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 12px 0 0; }
-.hm-h1 { margin: 0; font-weight: 700; font-size: 48px; line-height: 1.02; letter-spacing: -0.03em; }
+.hm-hero-in { position: relative; box-sizing: border-box; max-width: ${SITE.maxWidth}px; margin: 0 auto; padding: 12px var(--hm-gut) 20px; min-height: max(470px, calc(100svh - var(--hm-head) - var(--hm-peek))); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; }
+/* Right-aligned (Peter, Dec 11; reverses the Dec 10 left-align with "NOW ON DISCO"). The bottom padding
+   keeps the text clear of the search bar, which sits over this column's foot. */
+.hm-hero-left { container-type: inline-size; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: 10px; padding: 0 0 108px; }
+/* Always larger than .hm-h2 (Peter, Dec 11): sized from the column so the longest line,
+   "You've got great" (about 7.2em), fills it without overflowing. */
+.hm-h1 { margin: 0; font-weight: 700; font-size: min(13.2cqi, 84px); line-height: 0.95; letter-spacing: -0.03em; }
 .hm-l { display: block; white-space: nowrap; }
-.hm-in { padding-left: 2.2em; }
-.hm-lede { margin: 4px 0 0; font-size: 16px; color: ${SITE.text2}; max-width: 36ch; }
+.hm-lede { margin: 2px 0 0; font-size: 19px; line-height: 1.45; color: ${SITE.text2}; max-width: 27em; }
 .hm-see-all { margin: 0; font-size: 15px; font-weight: 700; }
 .hm-see-all a { color: ${SITE.accent}; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .hm-phone, .hm-pill, .hm-search-head { display: none; }
-.hm-hero-photo { position: relative; min-height: 0; height: 100%; overflow: hidden; border-radius: 6px; background: ${SITE.warm}; }
-.hm-badge { position: absolute; right: 14px; bottom: 14px; font-size: 13px; font-weight: 600; color: #fff; border: 1px solid rgba(255,255,255,0.85); border-radius: 999px; padding: 4px 12px; background: rgba(30,26,29,0.35); }
+.hm-hero-photo { position: relative; min-height: 0; overflow: hidden; border-radius: 6px; background: ${SITE.warm}; }
+.hm-badge { position: absolute; right: 14px; top: 14px; font-size: 13px; font-weight: 600; color: #fff; border: 1px solid rgba(255,255,255,0.85); border-radius: 999px; padding: 4px 12px; background: rgba(30,26,29,0.35); }
 .hm-search { position: absolute; left: var(--hm-gut); bottom: 24px; z-index: 5; width: min(940px, calc(100% - 2 * var(--hm-gut))); box-sizing: border-box; display: flex; align-items: flex-end; gap: 16px 28px; padding: 14px 14px 14px 30px; background: #fff; border: 1px solid ${SITE.line}; border-radius: 48px; box-shadow: 0 18px 40px rgba(60, 20, 50, 0.12); }
 .hm-field { min-width: 0; display: flex; flex-direction: column; gap: 4px; position: relative; }
 .hm-field-loc { flex: 1.4 1 280px; }
@@ -404,7 +409,7 @@ const HOME_CSS = `
 
 /* Featured */
 .hm-feat { border-bottom: 1px solid ${SITE.line}; }
-.hm-feat-inner { padding-top: 48px; padding-bottom: 88px; display: flex; flex-direction: column; gap: 40px; }
+.hm-feat-inner { padding-top: 28px; padding-bottom: 88px; display: flex; flex-direction: column; gap: 40px; }
 .hm-feat-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 20px 40px; }
 .hm-underline { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: ${SITE.ink}; border-bottom: 1px solid currentColor; padding-bottom: 2px; white-space: nowrap; }
 .hm-underline:hover { color: ${SITE.accent}; }
@@ -445,8 +450,8 @@ const HOME_CSS = `
   .hm, .hm ~ .sf { --hm-gut: 20px; }
   .hm-hero-in { height: auto; display: flex; flex-direction: column; gap: 0; padding: 24px 16px 28px; }
   .hm-hero-left { padding: 0 4px 20px; gap: 12px; }
-  .hm-h1 { font-size: 40px; }
-  .hm-lede { margin: 0; font-size: 16px; max-width: none; }
+  .hm-h1 { font-size: min(44px, 11.4vw); }
+  .hm-lede { margin: 0; font-size: 18px; max-width: 30ch; }
   .hm-desk { display: none; }
   .hm-hero-photo { height: auto; aspect-ratio: 4 / 3; }
   .hm-badge { right: auto; left: 12px; top: 12px; bottom: auto; font-size: 12px; padding: 3px 10px; }
@@ -463,7 +468,7 @@ const HOME_CSS = `
   .hm-menu { position: static; margin-top: 10px; width: 100%; max-width: none; box-shadow: none; }
   .hm-find { width: 100%; }
   .hm-phone { display: block; padding: 18px 4px 0; }
-  .hm-h2 { font-size: 36px; line-height: 1.02; }
+  .hm-h2 { font-size: min(36px, 9vw); line-height: 1.02; }
   .hm-h2-sm { font-size: 32px; }
   .hm-sub { font-size: 16px; }
   .hm-feat-inner { padding-top: 44px; padding-bottom: 40px; gap: 24px; }
