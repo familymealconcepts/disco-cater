@@ -16,7 +16,7 @@ export const PARTNERS_BACKGROUND = {
   position: 'center 55%',
 }
 
-/** "Your favorites, now catering." Images are each restaurant's own, from Disco. */
+/** "Your favorites, but for catering." Images are each restaurant's own, from Disco. */
 export const FEATURED = [
   {
     name: 'Apollo Bagels',
@@ -48,16 +48,25 @@ export const FEATURED = [
   },
 ]
 
-/** Partner logos: each restaurant's own logo as stored in Disco. All six are live on
- *  the marketplace (checked against /api/restaurants, 2026-12-10). */
-const BLOB = 'https://xijhnu5bnpn3vu8c.public.blob.vercel-storage.com'
+/** Partner logos: transparent cut-outs in each brand's own colours (Peter, Dec 10),
+ *  in public/images/home/partners/. Apollo Bagels, Brown Bag and Rosemary's are cut
+ *  from the restaurants' own logo files in Disco.
+ *
+ *  PLACEHOLDER-* files are STAND-INS, cut by us from FamilyMeal profile images (white
+ *  lettering on a solid square) and coloured by eye. Swap each for the restaurant's
+ *  real logo file when it arrives:
+ *    PLACEHOLDER-mile-end.png    Mile End Delicatessen  (lettering coloured near-black)
+ *    PLACEHOLDER-black-seed.png  Black Seed Bagels      (lettering coloured near-black)
+ *    PLACEHOLDER-fish-cheeks.png Fish Cheeks            (lettering coloured their square's blue, #014085)
+ */
+const LOGO_DIR = '/images/home/partners'
 export const PARTNER_LOGOS = [
-  { alt: 'Apollo Bagels', src: `${BLOB}/fm-logos/b14c6ccf-d7d4-47ac-b628-db3770881a6b.png` },
-  { alt: 'Rosemary’s', src: `${BLOB}/partner-logos/1791913962552-rosemary_s_east_transparent___1_.png` },
-  { alt: 'Brown Bag Sandwich Co.', src: `${BLOB}/fm-logos/567a57eb-17b1-433c-bb46-48d7e373163e.png` },
-  { alt: 'Mile End Delicatessen', src: `${BLOB}/fm-logos/2cb91e10-78e8-4cbe-a5a1-1fffba8f5559.png` },
-  { alt: 'Black Seed Bagels', src: `${BLOB}/fm-logos/e270148b-0f5b-4714-ab87-70b4adcd7d3f.png` },
-  { alt: 'Fish Cheeks', src: `${BLOB}/fm-logos/1c8e3287-7d15-4c8f-b238-fd68be7c011b.png` },
+  { alt: 'Apollo Bagels', src: `${LOGO_DIR}/apollo-bagels.png` },
+  { alt: 'Rosemary’s', src: `${LOGO_DIR}/rosemarys.png` },
+  { alt: 'Brown Bag Sandwich Co.', src: `${LOGO_DIR}/brown-bag.png` },
+  { alt: 'Mile End Delicatessen', src: `${LOGO_DIR}/PLACEHOLDER-mile-end.png` },
+  { alt: 'Black Seed Bagels', src: `${LOGO_DIR}/PLACEHOLDER-black-seed.png` },
+  { alt: 'Fish Cheeks', src: `${LOGO_DIR}/PLACEHOLDER-fish-cheeks.png` },
 ]
 
 export const STEPS = [

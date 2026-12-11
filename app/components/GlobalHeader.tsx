@@ -19,15 +19,17 @@ import { SITE } from './site/theme'
 // 50px header (RestaurantClient: top 50 / 68 / 106), so it renders compact.
 const CSS = `
 .gh { position: sticky; top: 0; z-index: 200; background: #fff; border-bottom: 1px solid ${SITE.line}; }
-.gh-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 14px 24px; }
+/* Desktop sizes are 80% of the Dec 2026 boards' (Peter: "reduce all elements by 20%",
+   the feel of the page at 80% zoom). Phone sizes below are unchanged. */
+.gh-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 13px; padding: 11px 19px; }
 .gh.compact .gh-row { height: 50px; padding-top: 0; padding-bottom: 0; box-sizing: border-box; }
 .gh-left { display: flex; align-items: center; }
 .gh-logo { justify-self: center; text-decoration: none; display: inline-flex; }
-.gh-right { display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
-.gh-for { font-size: 14px; font-weight: 600; padding: 10px 8px; color: ${SITE.ink}; text-decoration: none; }
+.gh-right { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.gh-for { font-size: 11.2px; font-weight: 600; padding: 8px 6px; color: ${SITE.ink}; text-decoration: none; }
 .gh-for:hover { color: ${SITE.accent}; }
-.gh-login { font-size: 14px; padding: 9px 18px; }
-.gh-signup { font-size: 14px; padding: 10px 18px; }
+.gh-login { font-size: 11.2px; padding: 7px 14px; }
+.gh-signup { font-size: 11.2px; padding: 8px 14px; }
 .gh-menu-btn { display: none; width: 44px; height: 44px; border: 0; background: transparent; color: ${SITE.ink}; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
 .gh-mobile-only { display: none; }
 .gh-panel { position: absolute; top: 100%; left: 0; right: 0; background: #fff; border-bottom: 1px solid ${SITE.line}; box-shadow: 0 12px 28px rgba(30,26,29,0.10); z-index: 201; display: flex; flex-direction: column; }
@@ -95,7 +97,7 @@ export default function GlobalHeader({ className, compact = false }: { centerCon
           </div>
 
           <Link href="/" className="gh-logo" aria-label="Disco Cater home">
-            <span className="gh-desktop-only" style={{ display: 'inline-flex' }}><Wordmark size={compact ? 26 : 34} /></span>
+            <span className="gh-desktop-only" style={{ display: 'inline-flex' }}><Wordmark size={compact ? 21 : 27} /></span>
             <span className="gh-mobile-only"><Wordmark size={26} /></span>
           </Link>
 
