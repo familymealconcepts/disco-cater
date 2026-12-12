@@ -24,6 +24,8 @@ import { trackEvent } from '../../../../lib/analytics'
 import { getOrCreateFunnelSessionId, postFunnelStage } from '../../../../lib/utils/funnel-session'
 import { formatTime12 } from '../../../../lib/utils/time'
 import { MoreInfoButton } from '../../../components/MoreInfo'
+import Image from 'next/image'
+import { hideImageOnError, nextImageSource } from '../../../../lib/card-image'
 
 const F = "'DM Sans', sans-serif"
 const GRAD = 'linear-gradient(90deg,#6466E8 0%,#C044C8 50%,#F0468A 100%)'
@@ -173,6 +175,36 @@ interface ReorderStash { restaurantSlug?: string; items?: ReorderStashItem[] }
 
 const formatPrice = (p: number) => `$${p.toFixed(2)}`
 
+// ── Which fulfilment types a menu offers ──────────────────────────────────────
+// The ONE reader of menu.settings.menuAvailability. Every path that pre-selects or
+// commits Pickup/Delivery goes through resolveMenuType, never the page's own default
+// ('PICKUP'). Bird & Co. (delivery only, Dec 2026): clicking an item before choosing
+// a date opened the picker with the page default, so a delivery-only menu came up
+// with Pickup selected and only the server refused it at Place Order. A menu with
+// no usable setting offers both — the same default menuRowToSettings applies.
+type Fulfilment = 'PICKUP' | 'DELIVERY'
+function menuFulfilmentTypes(menu?: { settings?: { menuAvailability?: string[] } } | null): Fulfilment[] {
+  const raw = menu?.settings?.menuAvailability
+  const out = (Array.isArray(raw) ? raw : [])
+    .map(v => String(v).toUpperCase())
+    .filter((v): v is Fulfilment => v === 'PICKUP' || v === 'DELIVERY')
+  return out.length ? out : ['PICKUP', 'DELIVERY']
+}
+// `preferred` is kept only when this menu offers it (a choice the customer already
+// made); otherwise the menu's own first offer — Pickup when it offers both.
+function resolveMenuType(menu: Parameters<typeof menuFulfilmentTypes>[0], preferred?: Fulfilment | null): Fulfilment {
+  const types = menuFulfilmentTypes(menu)
+  if (preferred && types.includes(preferred)) return preferred
+  return types.includes('PICKUP') ? 'PICKUP' : 'DELIVERY'
+}
+// "Delivery only" / "Pickup only" sentence, or null when the menu offers both.
+function fulfilmentOnlyLabel(types: Fulfilment[]): string | null {
+  if (types.length !== 1) return null
+  return types[0] === 'DELIVERY'
+    ? 'Delivery only \u2014 this menu doesn\u2019t offer pickup.'
+    : 'Pickup only \u2014 this menu doesn\u2019t offer delivery.'
+}
+
 // What to SHOW for a package's price on the ordering page: the admin's
 // free-text display price (e.g. "$200.00+") when set, else the base price as
 // currency. Display only — never used for cart/checkout math.
@@ -216,6 +248,16 @@ const PRICE_TEXT: React.CSSProperties = { fontSize: 14, fontWeight: 700, color: 
 const PRICE_SEP: React.CSSProperties = { color: '#ddd', fontSize: 14, flexShrink: 0 }
 const SERVES_TEXT: React.CSSProperties = { fontSize: 12, color: '#727272', minWidth: 0, lineHeight: 1.35, overflowWrap: 'break-word' }
 const SERVES_TEXT_CARD: React.CSSProperties = { ...SERVES_TEXT, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }
+
+// Serves text worth printing. Restaurants' own data includes "-" and blanks
+// (Local Smoke BBQ has 83 "-" items), which rendered as "Serves -". Text with
+// no digit in it says nothing about size, so the serves part is left off the
+// card, the pop-up and the cart line. Display only; the stored value is untouched.
+function servesText(raw: string | number | null | undefined): string | null {
+  if (raw == null) return null
+  const t = String(raw).trim()
+  return /\d/.test(t) ? t : null
+}
 
 function packagePriceLabel(p: { displayPrice?: string | number | null; price: number }): string {
   const dp = p.displayPrice
@@ -394,6 +436,8 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
   })()
   const [activeMenuIdx, setActiveMenuIdx] = useState(initialIdx)
   const [headerImgError, setHeaderImgError] = useState(false)
+  // Stable on purpose: next/image re-downloads whenever onError changes identity.
+  const onHeaderImgError = useCallback(() => setHeaderImgError(true), [])
   const [mobileCartOpen, setMobileCartOpen] = useState(false)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   // Promo surfaced back from CheckoutDrawer so the restaurant-page order summary
@@ -530,6 +574,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
   const cartMenuIdx = cart.length > 0 ? menuData.findIndex(s => s.menu.reference === cart[0].menuReference) : -1
   const checkoutMenu = cartMenuIdx >= 0 ? menuData[cartMenuIdx].menu : activeMenu
   const checkoutSettings = checkoutMenu?.settings
+  const checkoutTypes = menuFulfilmentTypes(checkoutMenu)
   // Menu search — only shown when the restaurant enabled it. This is a
   // RESTAURANT-level FM setting (restaurantSettings), NOT a menu-level one; FM
   // never populates it on menu.settings, so reading it there left the bar hidden.
@@ -577,7 +622,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
       .catch(() => { if (!cancel) setIncludeUtensils(false) })
     return () => { cancel = true }
   }, [activeMenuRef])
-  const menuAvail = settings?.menuAvailability ?? ['PICKUP', 'DELIVERY']
+  const menuAvail = menuFulfilmentTypes(activeMenu)
   const defaultTip = settings?.tipOption?.tipsPrice ?? 15
   // In "Other" mode a blank input means $0 (tipPct null → 0), never the menu
   // default. Otherwise fall back to the menu's default tip.
@@ -611,8 +656,8 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
 
   // Menus modal: computed from selected temp menu
   const mMenuSched = menuData[tempMenuIdx]?.menu?.scheduleOption
-  const mMenuSettings = menuData[tempMenuIdx]?.menu?.settings
-  const mMenuAvail = mMenuSettings?.menuAvailability ?? ['PICKUP', 'DELIVERY']
+  const mMenuAvail = menuFulfilmentTypes(menuData[tempMenuIdx]?.menu)
+  const mMenuOnly = fulfilmentOnlyLabel(mMenuAvail)
   const mAvailDates = useMemo(() => mMenuSched ? computeDates(mMenuSched, tempType) : [], [mMenuSched, tempType])
   const mAvailSet = useMemo(() => new Set(mAvailDates), [mAvailDates])
   const mModalTimes = useMemo(() => mMenuSched && tempDate ? computeTimes(mMenuSched, tempDate, tempType) : [], [mMenuSched, tempDate, tempType])
@@ -626,6 +671,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
   // a time the new type does not offer selected.
   function switchTempType(type: 'PICKUP' | 'DELIVERY') {
     if (type === tempType) return
+    if (!mMenuAvail.includes(type)) return // the menu doesn't offer it
     const sch = mMenuSched
     setTempType(type)
     if (!sch) return
@@ -896,7 +942,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
     // a time + (delivery/pickup) before clicking Start Order.
     setTempMenuIdx(activeMenuIdx)
     setTempDate(presetOrderDate)
-    setTempType(orderType)
+    setTempType(resolveMenuType(menuData[activeMenuIdx]?.menu))
     setTempTime('')
     try {
       const d = new Date(presetOrderDate + 'T12:00:00')
@@ -953,15 +999,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
     // the query-param prefill effect above already opened the modal on that
     // date — don't clobber it with the next-available default.
     if (presetOrderDate) return
-    const first = availDates[0]
-    const d = new Date(first + 'T12:00:00')
-    setCalYear(d.getFullYear()); setCalMonth(d.getMonth())
-    setTempDate(first)
-    const mSched = menuData[0]?.menu?.scheduleOption
-    const defaultType = menuAvail.includes('PICKUP') ? 'PICKUP' : 'DELIVERY'
-    const firstTime = mSched ? (computeTimes(mSched, first, defaultType)[0] ?? '') : ''
-    setTempTime(firstTime)
-    setTempType(defaultType as 'PICKUP' | 'DELIVERY')
+    prefillModalForMenu(activeMenuIdx)
     setMenusOpen(true)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -1057,21 +1095,31 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
     return `${fmtDateShort(dates[0])} (next available)`
   }
 
-  function applyMenuSelection(idx: number) {
+  // Pre-fill the menus modal for menu `idx`: the type from THAT menu's settings
+  // (keeping `prefer` only if the menu offers it), its first bookable date for that
+  // type (or `keep.date` while still bookable) and the first time on it (or
+  // `keep.time` while still offered). Every path that opens the modal uses this, so
+  // page load and item click start identically.
+  function prefillModalForMenu(idx: number, prefer?: 'PICKUP' | 'DELIVERY' | null, keep?: { date?: string; time?: string }) {
+    const menu = menuData[idx]?.menu
+    const type = resolveMenuType(menu, prefer)
+    const sch = menu?.scheduleOption
+    const dates = sch ? computeDates(sch, type) : []
+    const date = keep?.date && (!sch || dates.includes(keep.date)) ? keep.date : (dates[0] ?? keep?.date ?? '')
+    const times = sch && date ? computeTimes(sch, date, type) : []
+    const time = keep?.time && times.includes(keep.time) ? keep.time : (times[0] ?? '')
     setTempMenuIdx(idx)
-    const sch = menuData[idx]?.menu?.scheduleOption
-    const types = menuData[idx]?.menu?.settings?.menuAvailability ?? ['PICKUP', 'DELIVERY']
-    const nextType: 'PICKUP' | 'DELIVERY' = types.includes('PICKUP') ? 'PICKUP' : 'DELIVERY'
-    const dates = sch ? computeDates(sch, nextType) : []
-    const first = dates[0] ?? ''
-    setTempDate(first)
-    const firstTime = sch && first ? (computeTimes(sch, first, nextType)[0] ?? '') : ''
-    setTempTime(firstTime)
-    if (first) {
-      const d = new Date(first + 'T12:00:00')
+    setTempType(type)
+    setTempDate(date)
+    setTempTime(time)
+    if (date) {
+      const d = new Date(date + 'T12:00:00')
       setCalYear(d.getFullYear()); setCalMonth(d.getMonth())
     }
-    setTempType(nextType)
+  }
+
+  function applyMenuSelection(idx: number) {
+    prefillModalForMenu(idx)
     setAddrValidated(false); setAddrError('')
     setCalOpen(false)
   }
@@ -1101,22 +1149,15 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
   }
 
   function openMenus() {
-    setTempMenuIdx(activeMenuIdx)
-    const sch = menuData[activeMenuIdx]?.menu?.scheduleOption
-    const dates = sch ? computeDates(sch, orderType) : []
-    const first = selDate || dates[0] || ''
-    setTempDate(first)
-    setTempTime(selTime)
-    setTempType(orderType)
+    // Before any Start Order there is no customer choice to keep: the menu's own
+    // settings decide, exactly as on page load. After one, the committed type,
+    // date and time are kept where this menu still offers them.
+    prefillModalForMenu(activeMenuIdx, hasSelection ? orderType : null, hasSelection ? { date: selDate, time: selTime } : undefined)
     setTempHeadcount(headcount != null ? String(headcount) : '')
     setDeliveryAddrLine('')
     setDeliveryAddrDetails(null)
     setDeliveryAddr2(''); setDeliveryInstr('')
     setAddrValidated(false); setAddrError('')
-    if (first) {
-      const d = new Date(first + 'T12:00:00')
-      setCalYear(d.getFullYear()); setCalMonth(d.getMonth())
-    }
     setCalOpen(false)
     setMenusOpen(true)
   }
@@ -1149,7 +1190,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
     else setCalMonth(m => m + 1)
   }
 
-  const canStartOrder = !!tempDate && !!tempTime && (tempType !== 'DELIVERY' || addrValidated)
+  const canStartOrder = !!tempDate && !!tempTime && mMenuAvail.includes(tempType) && (tempType !== 'DELIVERY' || addrValidated)
 
   function startOrder() {
     if (!canStartOrder) return
@@ -1188,7 +1229,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
   // ── Legacy picker (kept) ──────────────────────────────────────────────────
   function openPicker() { openMenus() }
   function confirmPicker() {
-    if (!tempDate || !tempTime) return
+    if (!tempDate || !tempTime || !mMenuAvail.includes(tempType)) return
     if (selDate && selTime && (selDate !== tempDate || selTime !== tempTime)) prevSelRef.current = { date: selDate, time: selTime }
     setSelDate(tempDate); setSelTime(tempTime); setOrderType(tempType)
     setHasSelection(true); setPickerOpen(false)
@@ -1476,7 +1517,13 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
   // Online ordering paused → no checkout, regardless of cart/date/etc.
   const orderingPaused = restaurantSettings?.onlineOrderingAllowed === false
   const announcement = (restaurantSettings?.announcement || '').trim()
+  // The committed type isn't one the cart's menu offers. The picker can no longer
+  // produce this; it's the backstop, and it's shown (summary + checkout) before the
+  // customer types anything rather than refused by the server at Place Order.
+  const checkoutTypeMismatch = hasSelection && !checkoutTypes.includes(orderType)
   const canCheckout = !orderingPaused && cart.length > 0 && !belowMin && !!selDate && !!selTime &&
+    // Backstop for the picker: never send an order type the cart's menu doesn't offer.
+    !checkoutTypeMismatch &&
     // An item whose category needs more notice than the chosen date gives blocks
     // checkout outright, not just the pricing preview — these are two separate
     // gates and canPreview does not feed this one. The server refuses the order
@@ -1741,7 +1788,10 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
     setAddOnsQty(Number.isFinite(min) && min > 1 ? Math.trunc(min) : 1)
   }
   function handleAddClick(pkg: FmPackage) {
-    if (!hasSelection) {
+    // Also reopen when the committed type isn't one this tab's menu offers (a
+    // Pickup order started on one menu, then an item added from a delivery-only
+    // menu): the picker re-resolves it from this menu's settings.
+    if (!hasSelection || !menuAvail.includes(orderType)) {
       pendingItemRef.current = pkg
       openMenus()
       return
@@ -1967,7 +2017,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                 <div key={item.lineId} style={{ padding: '10px 0', borderBottom: '1px solid #f4f4f4', display: 'flex', gap: 8, alignItems: 'flex-start' }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: DARK, lineHeight: 1.3, marginBottom: 1 }}>{item.pkg.name}</div>
-                    {item.pkg.serves && <div style={{ fontSize: 11, color: '#727272' }}>Serves {item.pkg.serves}</div>}
+                    {servesText(item.pkg.serves) && <div style={{ fontSize: 11, color: '#727272' }}>Serves {servesText(item.pkg.serves)}</div>}
                     {item.addOns.length > 0 && (
                       <div style={{ marginTop: 3 }}>
                         {item.addOns.map(a => (
@@ -2151,6 +2201,17 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                     : <span>{formatPrice(Math.max(0, previewTotal as number))}</span>}
                 </div>
               )}
+              {/* Committed type the cart's menu doesn't offer (backstop; the picker
+                  resolves from the menu's settings and can't produce this). */}
+              {checkoutTypeMismatch && (
+                <div role="alert" data-testid="fulfilment-mismatch-notice"
+                  style={{ background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: 8, padding: '8px 12px', marginBottom: 4, fontSize: 12, color: '#92400E', lineHeight: 1.45 }}>
+                  {fulfilmentOnlyLabel(checkoutTypes)}{' '}
+                  <button type="button" onClick={openMenus} style={{ background: 'none', border: 'none', padding: 0, color: '#92400E', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: F, fontSize: 12 }}>
+                    Change to {checkoutTypes[0] === 'DELIVERY' ? 'delivery' : 'pickup'}
+                  </button>
+                </div>
+              )}
               {/* Below-min warning */}
               {belowMin && (
                 <div
@@ -2322,7 +2383,9 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
               {headerImg && !headerImgError
                 // Logos are often non-square (wordmarks, icons with padding) —
                 // 'contain' so the square container never crops or distorts one.
-                ? <img src={headerImg} alt={restaurant.name} style={{ width: '100%', height: '100%', objectFit: 'contain' }} onError={() => setHeaderImgError(true)} />
+                // Above the fold: loads immediately (eager, high priority), at the
+                // 80px slot's size (lib/card-image.ts) instead of the original.
+                ? <Image {...nextImageSource(headerImg)!} alt={restaurant.name} width={80} height={80} loading="eager" fetchPriority="high" style={{ width: '100%', height: '100%', objectFit: 'contain' }} onError={onHeaderImgError} />
                 : <span style={{ fontSize: 32, color: '#fff', fontWeight: 700, fontFamily: F }}>{(restaurant.name?.[0] || '·').toUpperCase()}</span>}
             </div>
             <div style={{ flex: 1 }}>
@@ -2519,7 +2582,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                           )}
                           <div style={{ ...PRICE_ROW, marginTop: 'auto' }}>
                             <span style={PRICE_TEXT}>{packagePriceLabel(pkg)}</span>
-                            {pkg.serves && <><span style={PRICE_SEP}>|</span><span title={`Serves ${pkg.serves}`} style={SERVES_TEXT_CARD}>Serves {pkg.serves}</span></>}
+                            {servesText(pkg.serves) && <><span style={PRICE_SEP}>|</span><span title={`Serves ${servesText(pkg.serves)}`} style={SERVES_TEXT_CARD}>Serves {servesText(pkg.serves)}</span></>}
                           </div>
                           {/* Renders nothing at all when the restaurant has set no
                               flags — no empty container, which would imply the
@@ -2564,7 +2627,8 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                         {/* RIGHT: image — only rendered if image exists */}
                         {imgUrl && (
                           <div style={{ width: 100, height: 100, borderRadius: 8, overflow: 'hidden', flexShrink: 0, position: 'relative', alignSelf: 'flex-start' }}>
-                            <img src={imgUrl} alt={pkg.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                            {/* Shown at 100x100: requested at that size, lazy (lib/card-image.ts). */}
+                            <Image {...nextImageSource(imgUrl, 1)!} alt={pkg.name} width={100} height={100} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} onError={hideImageOnError} />
                             {inventory != null && inventory > 0 && (
                               <div style={{ position: 'absolute', top: 6, left: 6, background: '#EF4444', color: '#fff', borderRadius: 20, fontSize: 9, fontWeight: 700, padding: '2px 6px' }}>{inventory} left</div>
                             )}
@@ -2744,13 +2808,18 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                   const enabled = mMenuAvail.includes(type)
                   const active = tempType === type
                   return (
-                    <button key={type} onClick={() => { if (enabled) switchTempType(type) }}
+                    <button key={type} type="button" disabled={!enabled} aria-pressed={active} onClick={() => { if (enabled) switchTempType(type) }}
                       style={{ flex: 1, height: 40, background: active ? DARK : '#fff', color: active ? '#fff' : enabled ? '#444' : '#ccc', border: 'none', cursor: enabled ? 'pointer' : 'default', fontFamily: F, fontSize: 14, fontWeight: active ? 700 : 500, transition: 'all 0.12s' }}>
                       {type === 'PICKUP' ? 'Pickup' : 'Delivery'}
                     </button>
                   )
                 })}
               </div>
+              {mMenuOnly && (
+                <div data-testid="fulfilment-only-notice" style={{ marginTop: 8, fontSize: 12, color: '#555', lineHeight: 1.45 }}>
+                  {mMenuOnly}
+                </div>
+              )}
             </div>
 
             {/* Delivery address — only when Delivery selected */}
@@ -2889,6 +2958,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
           addr={addr} subtotal={subtotal} tipAmt={tipAmt} svcAmt={svcAmt} serviceChargePct={svcPct} minOrder={minOrder}
           headcount={headcount} onHeadcount={setHeadcount} hideHeadcount={hideHeadcount}
           menuReference={checkoutMenu?.reference ?? null}
+          offeredTypes={checkoutTypes}
           isFirstParty={isFirstParty}
           isDirectEntry={isDirectEntry}
           directEntryMethod={directEntryMethod}
@@ -2915,8 +2985,9 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
             <div style={{ overflowY: 'auto', padding: '16px 22px', flex: 1 }}>
               {/* Image + description + price — scroll away normally (not pinned). */}
               {(addOnsPkg.imageUrl || addOnsPkg.image?.reference) && (
-                <div style={{ height: 140, background: 'linear-gradient(135deg,#f4f4fb,#eaeaf6)', overflow: 'hidden', borderRadius: 12, marginBottom: 14 }}>
-                  <img src={addOnsPkg.imageUrl || pkgImg(addOnsPkg.image!.reference, 550)} alt={addOnsPkg.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                <div style={{ position: 'relative', height: 140, background: 'linear-gradient(135deg,#f4f4fb,#eaeaf6)', overflow: 'hidden', borderRadius: 12, marginBottom: 14 }}>
+                  {/* Modal is at most 460 wide (416px image), else the screen less 76px. */}
+                  <Image {...nextImageSource(addOnsPkg.imageUrl || pkgImg(addOnsPkg.image!.reference, 550), 140 / 416)!} alt={addOnsPkg.name} fill sizes="(max-width: 492px) calc(100vw - 76px), 416px" style={{ objectFit: 'cover' }} onError={hideImageOnError} />
                 </div>
               )}
               <div style={{ marginBottom: 18 }}>
@@ -2925,7 +2996,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                 )}
                 <div style={PRICE_ROW}>
                   <span style={PRICE_TEXT}>{packagePriceLabel(addOnsPkg)}</span>
-                  {addOnsPkg.serves && <><span style={PRICE_SEP}>|</span><span style={SERVES_TEXT}>Serves {addOnsPkg.serves}</span></>}
+                  {servesText(addOnsPkg.serves) && <><span style={PRICE_SEP}>|</span><span style={SERVES_TEXT}>Serves {servesText(addOnsPkg.serves)}</span></>}
                 </div>
                 {/* QUANTITY FIRST, above the modifier groups. It used to sit
                     second-to-last, below Special Instructions — so the one control

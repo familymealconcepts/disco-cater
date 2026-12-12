@@ -147,6 +147,7 @@ function Field({ label, type, value, onChange, placeholder, autoComplete }: {
         autoComplete={autoComplete}
         placeholder={placeholder}
         onChange={e => onChange(e.target.value)}
+        className="rp-input"
         style={inputStyle}
       />
     </label>

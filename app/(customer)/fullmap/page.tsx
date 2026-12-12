@@ -7,8 +7,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import Script from 'next/script'
 import { markAcquisitionSource, markAiAssisted } from '../../../lib/utils/acquisition'
-import { sizedImage } from '../../../lib/sanity-image'
-import { RestaurantCardImage } from '../../components/RestaurantCardImage'
+import { RestaurantCardImage, cardImageHtml } from '../../components/RestaurantCardImage'
 import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import FavoriteHeart from '../account/components/FavoriteHeart'
@@ -549,12 +548,15 @@ function FullMapInner() {
         })
       } else {
         // Desktop: full popup
-        const popup = new mapboxgl.Popup({
-          offset: [0, -44], closeButton: false, closeOnClick: false, maxWidth: '290px', className: 'disco-popup',
-        }).setHTML(`
+        // The popup's HTML is built when it OPENS, not here. Built here, every
+        // marker's <img> was created up front, and a browser fetches an <img>'s
+        // src even while it is detached: every visit downloaded every
+        // restaurant's popup image (~128 MB of FamilyMeal originals), though
+        // a visitor opens one or two popups.
+        const popupHtml = () => `
           <div style="font-family:'DM Sans',sans-serif;width:270px;border-radius:12px;overflow:hidden;position:relative;box-shadow:0 4px 24px rgba(0,0,0,0.13)">
             <button onclick="this.closest('.mapboxgl-popup').remove()" style="position:absolute;top:8px;right:8px;z-index:10;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,0.55);color:#fff;border:none;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;backdrop-filter:blur(4px);">×</button>
-            ${r.image ? `<div style="height:140px;overflow:hidden;background:#efece6"><img src="${sizedImage(r.image, 400, 280)}" onerror="this.style.display='none'" style="width:100%;height:100%;object-fit:cover"/></div>` : ''}
+            ${r.image ? `<div style="height:140px;overflow:hidden;background:#efece6">${cardImageHtml(r.image, 270, 140, `onerror="this.style.display='none'" style="width:100%;height:100%;object-fit:cover;display:block"`)}</div>` : ''}
             <div style="padding:14px 16px 16px">
               <div style="font-size:14px;font-weight:700;margin-bottom:2px;color:#111">✦ ${r.name}${r.isDisco ? ' 🪩' : ''}</div>
               <div style="font-size:11px;color:#727272;margin-bottom:8px">${r.location}</div>
@@ -565,7 +567,11 @@ function FullMapInner() {
               <a href="${r.slug?.current ? '/restaurants/' + r.slug.current : r.orderUrl || '#'}" onclick="window.__discoMarkSrc&&window.__discoMarkSrc('map')" style="display:block;width:100%;padding:10px 0;background:#586CE1;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;text-align:center;text-decoration:none;box-sizing:border-box">Order Catering →</a>
             </div>
           </div>
-        `)
+        `
+        const popup = new mapboxgl.Popup({
+          offset: [0, -44], closeButton: false, closeOnClick: false, maxWidth: '290px', className: 'disco-popup',
+        })
+        popup.on('open', () => { popup.setHTML(popupHtml()) })
         popupsRef.current[r._id] = popup
         popup.on('close', () => {
           mkDiv.style.background = '#586CE1'
@@ -780,6 +786,18 @@ function FullMapInner() {
 
   const [showMoreCuisines, setShowMoreCuisines] = useState(false)
   const MAX_VISIBLE_CUISINES = 7
+  // The header is one row: on tablets and laptops below ~1300px the full set of cuisine
+  // pills pushed FAQ, Log In and Sign Up off the right edge. Show as many pills as the
+  // width leaves room for; the rest stay in "More".
+  const [viewportW, setViewportW] = useState(1440)
+  useEffect(() => {
+    const onResize = () => setViewportW(window.innerWidth)
+    onResize()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  // 1180px and up (laptops, desktops) keeps all seven, exactly as before; phones use their own layout.
+  const visibleCuisineCount = viewportW >= 1180 ? MAX_VISIBLE_CUISINES : Math.max(0, Math.min(MAX_VISIBLE_CUISINES, Math.floor((viewportW - 720) / 85)))
 
   const cuisineCounts: Record<string, number> = {}
   restaurants.forEach(r => {
@@ -1025,7 +1043,7 @@ function FullMapInner() {
           return (
           <div key={r._id} style={{ background: '#fff', borderRadius: 12, border: '1.5px solid #e8e8e8', overflow: 'hidden', marginBottom: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.06)' }}>
             {r.image && (
-              <img src={sizedImage(r.image, 400, 260)} alt={r.name} loading="lazy" decoding="async" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }} style={{ width: '100%', height: cardImgH, objectFit: 'cover', display: 'block' }} />
+              <RestaurantCardImage src={r.image} w={356} h={cardImgH} aspectWidth={356} sizes={compact ? '356px' : 'calc(100vw - 36px)'} alt={r.name} style={{ width: '100%', height: cardImgH }} />
             )}
             <div style={{ padding: compact ? '10px 12px 13px' : '13px 14px 15px' }}>
               <div style={{ fontSize: compact ? 13 : 14, fontWeight: 700, color: '#111', marginBottom: 6, fontFamily: "'DM Sans',sans-serif" }}>
@@ -1290,7 +1308,7 @@ function FullMapInner() {
                                 location: r.location,
                               }}
                             />
-                            <RestaurantCardImage src={r.image} w={320} h={192} alt={r.name} style={{ width: '100%', height: 96 }} />
+                            <RestaurantCardImage src={r.image} w={326} h={96} aspectWidth={326} sizes="calc(100vw - 64px)" alt={r.name} style={{ width: '100%', height: 96 }} />
                             <div style={{ padding: '8px 12px 10px' }}>
                               <div style={{ fontSize: 13, fontWeight: 700, color: '#111', marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontFamily: "'DM Sans',sans-serif" }}>
                                 {proximityAnchor ? `${i + 1}. ` : ''}{r.name}{r.isDisco ? ' 🪩' : ''}
@@ -1382,7 +1400,7 @@ function FullMapInner() {
                       location: r.location,
                     }}
                   />
-                  <RestaurantCardImage src={r.image} w={160} h={160} alt={r.name} style={{ width: 80, height: 80, flexShrink: 0 }} />
+                  <RestaurantCardImage src={r.image} w={80} h={80} alt={r.name} style={{ width: 80, height: 80, flexShrink: 0 }} />
                   <div style={{ flex: 1, padding: '12px 14px', minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
                       {proximityAnchor && (
@@ -1445,6 +1463,8 @@ function FullMapInner() {
         @media (max-width: 767px) {
           .disco-ai-label { display: none; }
         }
+        .map-tools { pointer-events: none; }
+        .map-tools > * { pointer-events: auto; }
       `}</style>
 
       {locModal}
@@ -1457,22 +1477,22 @@ function FullMapInner() {
           <button style={gradientPillStyle(stageFilter === 'disco')} onClick={() => setStageFilter('disco')}>🪩 Premium</button>
           <div style={{ width: 1, height: 20, background: '#e8e8e8', flexShrink: 0 }} />
           <button style={pillStyle(cuisineFilter === 'all')} onClick={() => setCuisineFilter('all')}>All Cuisines</button>
-          {topCuisines.slice(0, MAX_VISIBLE_CUISINES).map(c => (
+          {topCuisines.slice(0, visibleCuisineCount).map(c => (
             <button key={c} style={pillStyle(cuisineFilter === c)} onClick={() => setCuisineFilter(c)}>{c}</button>
           ))}
-          {topCuisines.length > MAX_VISIBLE_CUISINES && (
+          {topCuisines.length > visibleCuisineCount && (
             <div style={{ position: 'relative', flexShrink: 0 }}>
               <button
                 onClick={() => setShowMoreCuisines(o => !o)}
-                style={pillStyle(showMoreCuisines || topCuisines.slice(MAX_VISIBLE_CUISINES).includes(cuisineFilter))}
+                style={pillStyle(showMoreCuisines || topCuisines.slice(visibleCuisineCount).includes(cuisineFilter))}
               >
-                {topCuisines.slice(MAX_VISIBLE_CUISINES).includes(cuisineFilter) ? cuisineFilter : 'More ▾'}
+                {topCuisines.slice(visibleCuisineCount).includes(cuisineFilter) ? cuisineFilter : (visibleCuisineCount === 0 ? 'Cuisines ▾' : 'More ▾')}
               </button>
               {showMoreCuisines && (
                 <>
                   <div onClick={() => setShowMoreCuisines(false)} style={{ position: 'fixed', inset: 0, zIndex: 99 }} />
                   <div style={{ position: 'absolute', top: 'calc(100% + 8px)', left: 0, zIndex: 100, background: '#fff', border: '1.5px solid #e8e8e8', borderRadius: 12, boxShadow: '0 8px 24px rgba(0,0,0,0.12)', padding: 6, minWidth: 160, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    {topCuisines.slice(MAX_VISIBLE_CUISINES).map(c => (
+                    {topCuisines.slice(visibleCuisineCount).map(c => (
                       <button key={c} onClick={() => { setCuisineFilter(c); setShowMoreCuisines(false) }} style={{ padding: '7px 12px', borderRadius: 8, border: 'none', background: cuisineFilter === c ? '#1A1028' : 'transparent', color: cuisineFilter === c ? '#fff' : '#555', fontSize: 12, fontWeight: 600, cursor: 'pointer', textAlign: 'left', fontFamily: "'DM Sans',sans-serif" }}>
                         {c}
                       </button>
@@ -1509,7 +1529,7 @@ function FullMapInner() {
             <div style={{ padding: '10px 12px', borderBottom: '1px solid #f0f0f0', flexShrink: 0 }}>
               <div style={{ position: 'relative' }}>
                 <svg style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#727272', pointerEvents: 'none' }} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input value={search} onChange={e => { setSearch(e.target.value); if (e.target.value.length > 2) trackEvent('search_performed', { search_term: e.target.value }) }} placeholder="Search restaurants…" style={{ width: '100%', padding: '9px 10px 9px 32px', borderRadius: 8, border: '1.5px solid #e8e8e8', background: '#fafafa', color: '#111', fontSize: 13, fontFamily: "'DM Sans',sans-serif", outline: 'none', boxSizing: 'border-box' }} />
+                <input value={search} onChange={e => { setSearch(e.target.value); if (e.target.value.length > 2) trackEvent('search_performed', { search_term: e.target.value }) }} placeholder="Search restaurants…" style={{ width: '100%', lineHeight: '19.5px' /* keeps the 39.5px box now that inputs are 16px site-wide */, padding: '9px 10px 9px 32px', borderRadius: 8, border: '1.5px solid #e8e8e8', background: '#fafafa', color: '#111', fontSize: 13, fontFamily: "'DM Sans',sans-serif", outline: 'none', boxSizing: 'border-box' }} />
               </div>
             </div>
             {/* The whole strip, not just the number: its only other content is
@@ -1557,7 +1577,7 @@ function FullMapInner() {
                       location: r.location,
                     }}
                   />
-                  <RestaurantCardImage src={r.image} w={150} h={150} alt={r.name} style={{ width: 74, height: 74, flexShrink: 0 }} />
+                  <RestaurantCardImage src={r.image} w={74} h={74} alt={r.name} style={{ width: 74, height: 74, flexShrink: 0 }} />
                   <div style={{ flex: 1, padding: '10px 12px', minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
                       {proximityAnchor && (
@@ -1591,10 +1611,13 @@ function FullMapInner() {
           </div>
 
           <div style={{ flex: 1, position: 'relative' }}>
-            <div style={{ position: 'absolute', top: 12, left: 12, zIndex: 10, display: 'flex', gap: 8, alignItems: 'stretch' }}>
-              <form onSubmit={doLocSearch} style={{ display: 'flex', alignItems: 'stretch', background: '#fff', borderRadius: 10, overflow: 'hidden', boxShadow: '0 2px 16px rgba(0,0,0,0.12)', border: '1.5px solid #e8e8e8' }}>
+            {/* Search, Disco AI and Concierge: one row on a wide map, wrapping on tablets and
+                landscape phones (the fixed 380px search pushed them off the right edge).
+                The row itself lets map drags through; only its controls take clicks. */}
+            <div className="map-tools" style={{ position: 'absolute', top: 12, left: 12, width: 'min(760px, calc(100% - 24px))', zIndex: 10, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'stretch' }}>
+              <form onSubmit={doLocSearch} style={{ flex: '0 1 auto', minWidth: 0, display: 'flex', alignItems: 'stretch', background: '#fff', borderRadius: 10, overflow: 'hidden', boxShadow: '0 2px 16px rgba(0,0,0,0.12)', border: '1.5px solid #e8e8e8' }}>
                 <div style={{ padding: '0 10px', color: '#727272', flexShrink: 0, display: 'flex', alignItems: 'center' }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg></div>
-                <input ref={locInputRef} value={locInput} onChange={e => { setLocInput(e.target.value); setLocError('') }} placeholder="Search by location…" style={{ padding: '9px 4px', fontSize: 12.5, border: 'none', outline: 'none', background: 'transparent', color: '#111', width: 380, fontFamily: "'DM Sans',sans-serif" }} />
+                <input ref={locInputRef} value={locInput} onChange={e => { setLocInput(e.target.value); setLocError('') }} placeholder="Search by location…" style={{ padding: '9px 4px', lineHeight: '18.8px' /* keeps the 36.8px bar at 16px text */, fontSize: 12.5, border: 'none', outline: 'none', background: 'transparent', color: '#111', width: 380, minWidth: 120, flex: '1 1 auto', fontFamily: "'DM Sans',sans-serif" }} />
                 <button type="submit" disabled={locLoading} style={{ padding: '0 14px', border: 'none', cursor: 'pointer', background: '#586CE1', color: '#fff', fontSize: 11, fontWeight: 700, fontFamily: "'DM Sans',sans-serif", flexShrink: 0 }}>{locLoading ? '...' : 'Go'}</button>
               </form>
               {/* Disco AI — gold pill. Matches the search bar height (container

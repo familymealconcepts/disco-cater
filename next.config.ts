@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next'
 import legacyRestaurantSlugRedirects from './lib/legacy-restaurant-slug-redirects.json'
+import { OPTIMIZED_IMAGE_REMOTE_PATTERNS } from './lib/card-image'
 import { execSync } from 'node:child_process'
 import { HTML_LIMITED_BOT_UA_RE } from 'next/dist/shared/lib/router/utils/html-bots'
 
@@ -129,7 +130,14 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'images.squarespace-cdn.com',
       },
+      // Map-page card images (lib/card-image.ts): FamilyMeal ignores its own
+      // ?size= and Blob serves originals, so these are resized here.
+      ...OPTIMIZED_IMAGE_REMOTE_PATTERNS.map(p => ({ ...p })),
     ],
+    // Card image URLs are content-addressed (FamilyMeal UUIDs, timestamped Blob
+    // names), so a resized copy never goes stale; keep it 31 days instead of
+    // re-transforming (a billed transformation) every few hours.
+    minimumCacheTTL: 2678400,
   },
 }
 

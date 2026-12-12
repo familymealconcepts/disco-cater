@@ -21,6 +21,7 @@ interface CustomerOrder {
   deliveryType: string
   transactionsTotal: number
   orderStatus: string
+  locationName?: string | null
 }
 
 interface CustomerDetails {
@@ -60,17 +61,20 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ custo
 
   useEffect(() => {
     Promise.all([
-      fetch(`/api/restaurant/customers?search=${customerRef}&size=1`).then(r => r.ok ? r.json() : null),
+      fetch(`/api/restaurant/customers?search=${customerRef}&size=50`).then(r => r.ok ? r.json() : null),
       fetch(`/api/restaurant/customers/${customerRef}/orders`).then(r => r.ok ? r.json() : null),
     ]).then(([custData, ordersData]) => {
       // Try to find this customer in the list (fallback — list may not match on ref)
-      const found = custData?.content?.find((c: CustomerDetails) => c.customerReference === customerRef)
+      const want = decodeURIComponent(customerRef).toLowerCase()
+      const found = custData?.content?.find((c: CustomerDetails) => (c.customerReference || '').toLowerCase() === want)
       setCustomer(found || null)
       setOrders(ordersData?.content || (Array.isArray(ordersData) ? ordersData : []))
       setLoading(false)
     }).catch(() => setLoading(false))
   }, [customerRef])
 
+  // Disco orders carry their location; show it when they span more than one.
+  const showLocation = new Set(orders.map(o => o.locationName).filter(Boolean)).size > 1
   const colHead: React.CSSProperties = {
     fontSize: 11, fontWeight: 600, color: '#888',
     padding: '10px 12px', borderBottom: '1px solid #f0f0f0',
@@ -125,11 +129,12 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ custo
                   <th style={colHead}>Type</th>
                   <th style={{ ...colHead, textAlign: 'right' }}>Total</th>
                   <th style={colHead}>Status</th>
+                  {showLocation && <th style={colHead}>Location</th>}
                 </tr>
               </thead>
               <tbody>
                 {orders.length === 0 && (
-                  <tr><td colSpan={6} style={{ padding: 32, textAlign: 'center', color: '#aaa', fontSize: 13 }}>No orders found</td></tr>
+                  <tr><td colSpan={showLocation ? 7 : 6} style={{ padding: 32, textAlign: 'center', color: '#aaa', fontSize: 13 }}>No orders found</td></tr>
                 )}
                 {orders.map(order => (
                   <tr key={order.orderReference} style={{ borderTop: '1px solid #f5f5f5' }}>
@@ -147,6 +152,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ custo
                         {STATUS_LABEL[order.orderStatus] || order.orderStatus}
                       </span>
                     </td>
+                    {showLocation && <td style={cell} data-testid="order-location">{order.locationName || '—'}</td>}
                   </tr>
                 ))}
               </tbody>
