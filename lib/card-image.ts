@@ -60,3 +60,21 @@ export function sanityLoaderFor(aspect: number) {
     return `${src}?w=${width}&h=${h}&fit=crop&auto=format&q=${quality ?? 75}`
   }
 }
+
+// Sanity loader that only scales (never crops): for logos shown with
+// object-fit: contain, where a crop would cut a wordmark.
+export function sanityFitLoader({ src, width, quality }: ImageLoaderProps): string {
+  return `${src}?w=${width}&fit=max&auto=format&q=${quality ?? 75}`
+}
+
+// The src/loader/unoptimized props for a next/image showing `raw`, so every
+// caller serves a host the same way. `aspect` (height / width) crops a Sanity
+// image to the slot; omit it to scale without cropping.
+export function nextImageSource(raw: string | null | undefined, aspect?: number):
+  { src: string; loader?: (p: ImageLoaderProps) => string; unoptimized?: boolean } | null {
+  const source = cardImageSource(raw)
+  if (!source) return null
+  if (source.kind === 'sanity') return { src: source.src, loader: aspect ? sanityLoaderFor(aspect) : sanityFitLoader }
+  if (source.kind === 'asis') return { src: source.src, unoptimized: true }
+  return { src: source.src }
+}
