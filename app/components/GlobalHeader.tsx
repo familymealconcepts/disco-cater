@@ -19,6 +19,9 @@ import { SITE } from './site/theme'
 // 50px header (RestaurantClient: top 50 / 68 / 106), so it renders compact.
 const CSS = `
 .gh { position: sticky; top: 0; z-index: 200; background: #fff; border-bottom: 1px solid ${SITE.line}; }
+/* Short screens (200% zoom, landscape phones): the header scrolls away instead of pinning
+   ~15% of the screen. The compact ordering-page header is left alone. */
+@media (max-height: 480px) { .gh:not(.compact) { position: relative; } }
 /* Desktop sizes are 80% of the Dec 2026 boards' (Peter: "reduce all elements by 20%",
    the feel of the page at 80% zoom). Phone sizes below are unchanged. */
 .gh-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 13px; padding: 11px 19px; }
