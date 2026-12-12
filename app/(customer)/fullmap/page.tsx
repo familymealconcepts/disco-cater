@@ -7,8 +7,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import Script from 'next/script'
 import { markAcquisitionSource, markAiAssisted } from '../../../lib/utils/acquisition'
-import { sizedImage } from '../../../lib/sanity-image'
-import { RestaurantCardImage } from '../../components/RestaurantCardImage'
+import { RestaurantCardImage, cardImageHtml } from '../../components/RestaurantCardImage'
 import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import FavoriteHeart from '../account/components/FavoriteHeart'
@@ -549,12 +548,15 @@ function FullMapInner() {
         })
       } else {
         // Desktop: full popup
-        const popup = new mapboxgl.Popup({
-          offset: [0, -44], closeButton: false, closeOnClick: false, maxWidth: '290px', className: 'disco-popup',
-        }).setHTML(`
+        // The popup's HTML is built when it OPENS, not here. Built here, every
+        // marker's <img> was created up front, and a browser fetches an <img>'s
+        // src even while it is detached: every visit downloaded every
+        // restaurant's popup image (~128 MB of FamilyMeal originals), though
+        // a visitor opens one or two popups.
+        const popupHtml = () => `
           <div style="font-family:'DM Sans',sans-serif;width:270px;border-radius:12px;overflow:hidden;position:relative;box-shadow:0 4px 24px rgba(0,0,0,0.13)">
             <button onclick="this.closest('.mapboxgl-popup').remove()" style="position:absolute;top:8px;right:8px;z-index:10;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,0.55);color:#fff;border:none;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;backdrop-filter:blur(4px);">×</button>
-            ${r.image ? `<div style="height:140px;overflow:hidden;background:#efece6"><img src="${sizedImage(r.image, 400, 280)}" onerror="this.style.display='none'" style="width:100%;height:100%;object-fit:cover"/></div>` : ''}
+            ${r.image ? `<div style="height:140px;overflow:hidden;background:#efece6">${cardImageHtml(r.image, 270, 140, `onerror="this.style.display='none'" style="width:100%;height:100%;object-fit:cover;display:block"`)}</div>` : ''}
             <div style="padding:14px 16px 16px">
               <div style="font-size:14px;font-weight:700;margin-bottom:2px;color:#111">✦ ${r.name}${r.isDisco ? ' 🪩' : ''}</div>
               <div style="font-size:11px;color:#727272;margin-bottom:8px">${r.location}</div>
@@ -565,7 +567,11 @@ function FullMapInner() {
               <a href="${r.slug?.current ? '/restaurants/' + r.slug.current : r.orderUrl || '#'}" onclick="window.__discoMarkSrc&&window.__discoMarkSrc('map')" style="display:block;width:100%;padding:10px 0;background:#586CE1;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;text-align:center;text-decoration:none;box-sizing:border-box">Order Catering →</a>
             </div>
           </div>
-        `)
+        `
+        const popup = new mapboxgl.Popup({
+          offset: [0, -44], closeButton: false, closeOnClick: false, maxWidth: '290px', className: 'disco-popup',
+        })
+        popup.on('open', () => { popup.setHTML(popupHtml()) })
         popupsRef.current[r._id] = popup
         popup.on('close', () => {
           mkDiv.style.background = '#586CE1'
@@ -1025,7 +1031,7 @@ function FullMapInner() {
           return (
           <div key={r._id} style={{ background: '#fff', borderRadius: 12, border: '1.5px solid #e8e8e8', overflow: 'hidden', marginBottom: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.06)' }}>
             {r.image && (
-              <img src={sizedImage(r.image, 400, 260)} alt={r.name} loading="lazy" decoding="async" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }} style={{ width: '100%', height: cardImgH, objectFit: 'cover', display: 'block' }} />
+              <RestaurantCardImage src={r.image} w={356} h={cardImgH} aspectWidth={356} sizes={compact ? '356px' : 'calc(100vw - 36px)'} alt={r.name} style={{ width: '100%', height: cardImgH }} />
             )}
             <div style={{ padding: compact ? '10px 12px 13px' : '13px 14px 15px' }}>
               <div style={{ fontSize: compact ? 13 : 14, fontWeight: 700, color: '#111', marginBottom: 6, fontFamily: "'DM Sans',sans-serif" }}>
@@ -1290,7 +1296,7 @@ function FullMapInner() {
                                 location: r.location,
                               }}
                             />
-                            <RestaurantCardImage src={r.image} w={320} h={192} alt={r.name} style={{ width: '100%', height: 96 }} />
+                            <RestaurantCardImage src={r.image} w={326} h={96} aspectWidth={326} sizes="calc(100vw - 64px)" alt={r.name} style={{ width: '100%', height: 96 }} />
                             <div style={{ padding: '8px 12px 10px' }}>
                               <div style={{ fontSize: 13, fontWeight: 700, color: '#111', marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontFamily: "'DM Sans',sans-serif" }}>
                                 {proximityAnchor ? `${i + 1}. ` : ''}{r.name}{r.isDisco ? ' 🪩' : ''}
@@ -1382,7 +1388,7 @@ function FullMapInner() {
                       location: r.location,
                     }}
                   />
-                  <RestaurantCardImage src={r.image} w={160} h={160} alt={r.name} style={{ width: 80, height: 80, flexShrink: 0 }} />
+                  <RestaurantCardImage src={r.image} w={80} h={80} alt={r.name} style={{ width: 80, height: 80, flexShrink: 0 }} />
                   <div style={{ flex: 1, padding: '12px 14px', minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
                       {proximityAnchor && (
@@ -1557,7 +1563,7 @@ function FullMapInner() {
                       location: r.location,
                     }}
                   />
-                  <RestaurantCardImage src={r.image} w={150} h={150} alt={r.name} style={{ width: 74, height: 74, flexShrink: 0 }} />
+                  <RestaurantCardImage src={r.image} w={74} h={74} alt={r.name} style={{ width: 74, height: 74, flexShrink: 0 }} />
                   <div style={{ flex: 1, padding: '10px 12px', minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
                       {proximityAnchor && (
