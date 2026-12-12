@@ -24,7 +24,7 @@ import { getOrCreateFunnelSessionId, postFunnelStage } from '../../../../lib/uti
 import { formatTime12 } from '../../../../lib/utils/time'
 import { MoreInfoButton } from '../../../components/MoreInfo'
 import Image from 'next/image'
-import { nextImageSource } from '../../../../lib/card-image'
+import { hideImageOnError, nextImageSource } from '../../../../lib/card-image'
 
 const F = "'DM Sans', sans-serif"
 const GRAD = 'linear-gradient(90deg,#6466E8 0%,#C044C8 50%,#F0468A 100%)'
@@ -435,6 +435,8 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
   })()
   const [activeMenuIdx, setActiveMenuIdx] = useState(initialIdx)
   const [headerImgError, setHeaderImgError] = useState(false)
+  // Stable on purpose: next/image re-downloads whenever onError changes identity.
+  const onHeaderImgError = useCallback(() => setHeaderImgError(true), [])
   const [mobileCartOpen, setMobileCartOpen] = useState(false)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   // Promo surfaced back from CheckoutDrawer so the restaurant-page order summary
@@ -2382,7 +2384,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                 // 'contain' so the square container never crops or distorts one.
                 // Above the fold: loads immediately (eager, high priority), at the
                 // 80px slot's size (lib/card-image.ts) instead of the original.
-                ? <Image {...nextImageSource(headerImg)!} alt={restaurant.name} width={80} height={80} loading="eager" fetchPriority="high" style={{ width: '100%', height: '100%', objectFit: 'contain' }} onError={() => setHeaderImgError(true)} />
+                ? <Image {...nextImageSource(headerImg)!} alt={restaurant.name} width={80} height={80} loading="eager" fetchPriority="high" style={{ width: '100%', height: '100%', objectFit: 'contain' }} onError={onHeaderImgError} />
                 : <span style={{ fontSize: 32, color: '#fff', fontWeight: 700, fontFamily: F }}>{(restaurant.name?.[0] || '·').toUpperCase()}</span>}
             </div>
             <div style={{ flex: 1 }}>
@@ -2625,7 +2627,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                         {imgUrl && (
                           <div style={{ width: 100, height: 100, borderRadius: 8, overflow: 'hidden', flexShrink: 0, position: 'relative', alignSelf: 'flex-start' }}>
                             {/* Shown at 100x100: requested at that size, lazy (lib/card-image.ts). */}
-                            <Image {...nextImageSource(imgUrl, 1)!} alt={pkg.name} width={100} height={100} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} onError={e => { e.currentTarget.style.display = 'none' }} />
+                            <Image {...nextImageSource(imgUrl, 1)!} alt={pkg.name} width={100} height={100} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} onError={hideImageOnError} />
                             {inventory != null && inventory > 0 && (
                               <div style={{ position: 'absolute', top: 6, left: 6, background: '#EF4444', color: '#fff', borderRadius: 20, fontSize: 9, fontWeight: 700, padding: '2px 6px' }}>{inventory} left</div>
                             )}
@@ -2984,7 +2986,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
               {(addOnsPkg.imageUrl || addOnsPkg.image?.reference) && (
                 <div style={{ position: 'relative', height: 140, background: 'linear-gradient(135deg,#f4f4fb,#eaeaf6)', overflow: 'hidden', borderRadius: 12, marginBottom: 14 }}>
                   {/* Modal is at most 460 wide (416px image), else the screen less 76px. */}
-                  <Image {...nextImageSource(addOnsPkg.imageUrl || pkgImg(addOnsPkg.image!.reference, 550), 140 / 416)!} alt={addOnsPkg.name} fill sizes="(max-width: 492px) calc(100vw - 76px), 416px" style={{ objectFit: 'cover' }} onError={e => { e.currentTarget.style.display = 'none' }} />
+                  <Image {...nextImageSource(addOnsPkg.imageUrl || pkgImg(addOnsPkg.image!.reference, 550), 140 / 416)!} alt={addOnsPkg.name} fill sizes="(max-width: 492px) calc(100vw - 76px), 416px" style={{ objectFit: 'cover' }} onError={hideImageOnError} />
                 </div>
               )}
               <div style={{ marginBottom: 18 }}>

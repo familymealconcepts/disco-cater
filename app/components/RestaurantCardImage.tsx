@@ -1,6 +1,6 @@
 'use client'
 import Image, { getImageProps } from 'next/image'
-import { cardImageSource, sanityLoaderFor } from '../../lib/card-image'
+import { cardImageSource, hideImageOnError, sanityLoaderFor } from '../../lib/card-image'
 
 // A restaurant list/card image slot that degrades cleanly. Renders a plain neutral
 // box sized by `style`; the image overlays it and, if the image is absent OR fails
@@ -30,14 +30,13 @@ export function RestaurantCardImage({
 }) {
   const source = cardImageSource(src)
   const aspect = h / (sizes ? (aspectWidth ?? w) : w)
-  const hide = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.display = 'none' }
   const imgStyle: React.CSSProperties = { width: '100%', height: '100%', objectFit: 'cover', display: 'block' }
   const common = {
     src: source?.src ?? '',
     alt: alt || '',
     loading: 'lazy' as const,
     decoding: 'async' as const,
-    onError: hide,
+    onError: hideImageOnError, // stable: see lib/card-image.ts
     ...(source?.kind === 'sanity' ? { loader: sanityLoaderFor(aspect) } : {}),
     ...(source?.kind === 'asis' ? { unoptimized: true } : {}),
   }

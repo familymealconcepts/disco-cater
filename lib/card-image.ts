@@ -78,3 +78,12 @@ export function nextImageSource(raw: string | null | undefined, aspect?: number)
   if (source.kind === 'asis') return { src: source.src, unoptimized: true }
   return { src: source.src }
 }
+
+// onError for a next/image that should vanish (leaving its slot's background)
+// when the image fails. It MUST be this one stable function, never an inline
+// arrow: next/image re-assigns img.src whenever onError changes identity, so
+// an inline handler re-downloaded every visible image on every re-render
+// (Bagel Point: each photo ~10x during one scroll, 20 MB instead of ~2 MB).
+export function hideImageOnError(e: { currentTarget: HTMLImageElement }): void {
+  e.currentTarget.style.display = 'none'
+}
