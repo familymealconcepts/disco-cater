@@ -16,21 +16,25 @@ export const PARTNERS_BACKGROUND = {
   position: 'center 55%',
 }
 
-/** "Your favorites, but for catering." Images are each restaurant's own, from Disco. */
+/** "Your favorites, but for catering." Images are each restaurant's own, from Disco's storage:
+ *    Rosemary's  the restaurant photo stored for Rosemary's East and Midtown (Blob partner-logos/
+ *                ...Ben_Hider_20220218_Rosemarys_BH_105705.jpg), cropped square to 800px here
+ *    Apollo      Apollo Bagels - Midtown's restaurant photo in Sanity (2880x2304), cropped square by Sanity
+ *  Two Hands left this row on Dec 12 (Peter); the hero credit still names it. */
 export const FEATURED = [
+  {
+    name: 'Rosemary’s',
+    loc: 'Italian • Multiple Locations',
+    href: '/locations/rosemarys', // both Rosemary's locations
+    img: '/images/home/favorite-rosemarys.jpg',
+    alt: 'A Rosemary’s catering spread: sandwiches, salads, pasta and sides',
+  },
   {
     name: 'Apollo Bagels',
     loc: 'Bagels • Multiple Locations',
     href: '/fullmap?search=Apollo%20Bagels',
-    img: 'https://cdn.sanity.io/images/0j4eqnmw/production/fb622e68618b03fa086a3ff16d36cbc3c4462d79-931x932.jpg?w=800',
-    alt: 'Bagels from Apollo Bagels',
-  },
-  {
-    name: 'Two Hands',
-    loc: 'Breakfast & Lunch • Multiple Locations',
-    href: '/locations/twohands', // the brand's own page: all eight locations
-    img: 'https://xijhnu5bnpn3vu8c.public.blob.vercel-storage.com/fm-item-images/9323661055835b3b96d6063f17a7d3dd47b8d8615597df86fbd1ec52cbbb6e89.png',
-    alt: 'A Two Hands breakfast sandwich platter',
+    img: 'https://cdn.sanity.io/images/0j4eqnmw/production/d6ed67f9c2e6fa3badc23fb5dbb80390164a6254-2880x2304.jpg?w=800&h=800&fit=crop&auto=format',
+    alt: 'Apollo Bagels with cream cheese, scallion cream cheese, whitefish salad and smoked salmon',
   },
   {
     name: 'Katz’s Deli',
