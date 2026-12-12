@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { BRAND, MARKETING_CSS, PARTNER_LOGIN_HREF } from '../_marketing/brand'
 import MarketingFooter from '../_marketing/MarketingFooter'
 import GlobalHeader from '../../components/GlobalHeader'
-import { FAQ_IMAGE, WHY, RESTAURANT_TILES, TOOLS, STEPS, FAQS } from './content'
+import { FAQ_IMAGE, WHY, RESTAURANT_TILES, VALUE_PROPS, STEPS, FAQS } from './content'
 // The hero is the homepage's "By invitation" photo, read from the same setting so the two stay one image (Peter, Dec 11).
 import { PARTNERS_BACKGROUND } from '../_home/content'
 
@@ -29,7 +29,8 @@ const PAGE_CSS = `
 .fr-tile { flex: 0 0 calc((100% - 120px) / 7); min-width: 0; }
 .fr-tile-img { transition: transform .5s ease; }
 .fr-tile:hover .fr-tile-img { transform: scale(1.04); }
-.fr-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 44px 40px; }
+.fr-props { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 0; }
+.fr-prop { border-top: 1px solid rgba(255,255,255,0.35); }
 .fr-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .fr-step { padding: 24px 32px 0 0; display: flex; flex-direction: column; gap: 8px; }
 .fr-faq summary { list-style: none; cursor: pointer; }
@@ -50,7 +51,9 @@ const PAGE_CSS = `
   .fr-big { font-size: 40px; }
   .fr-tiles { gap: 18px 14px; }
   .fr-tile { flex-basis: calc((100% - 14px) / 2); }
-  .fr-tools { grid-template-columns: 1fr; gap: 28px; }
+  .fr-props { grid-template-columns: 1fr; gap: 0; }
+  .fr-prop { border-top: 0; border-bottom-color: rgba(255,255,255,0.2) !important; }
+  .fr-prop:first-child { border-top: 1px solid rgba(255,255,255,0.35); }
   .fr-steps { grid-template-columns: 1fr; }
   .fr-step { padding: 18px 0; flex-direction: row; gap: 16px; border-bottom: 1px solid ${BRAND.line}; }
   .fr-dark { border-radius: 20px 20px 0 0 !important; }
@@ -127,19 +130,21 @@ export default function ForRestaurantsPage() {
         <section id="tools" aria-labelledby="fr-tools-h" className="mk-on-dark fr-dark" style={{ background: BRAND.dark, color: '#fff', borderRadius: '32px 32px 0 0' }}>
           <div className="mk-wrap fr-section" style={{ paddingTop: 96, paddingBottom: 96, display: 'flex', flexDirection: 'column', gap: 48 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 760 }}>
-              <p className="mk-eyebrow">Your partner dashboard</p>
+              <p className="mk-eyebrow">Why restaurants choose Disco</p>
               <h2 id="fr-tools-h" className="mk-h2">Every order, on your terms.</h2>
-              <p style={{ margin: 0, fontSize: 18, color: 'rgba(255,255,255,0.82)', maxWidth: '44ch' }}>One place to run catering: menus, orders, promos and customers.</p>
             </div>
-            <ul className="fr-tools" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-              {TOOLS.map(t => (
-                <li key={t.title} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={BRAND.blue} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={t.icon} /></svg>
-                  <h3 style={{ margin: '4px 0 0', fontSize: 19, fontWeight: 700 }}>{t.title}</h3>
-                  <p style={{ margin: 0, fontSize: 15, color: 'rgba(255,255,255,0.8)', maxWidth: '38ch' }}>{t.body}</p>
+            {/* Numbered like "How joining works" below: number, title, body under a hairline rule. */}
+            <ol className="fr-props" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+              {VALUE_PROPS.map(v => (
+                <li key={v.n} className="fr-step fr-prop">
+                  <span aria-hidden="true" style={{ fontSize: 15, fontWeight: 700, color: BRAND.blue, flex: '0 0 20px' }}>{v.n}</span>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <h3 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>{v.title}</h3>
+                    <span style={{ fontSize: 16, color: 'rgba(255,255,255,0.8)', maxWidth: '34ch' }}>{v.body}</span>
+                  </span>
                 </li>
               ))}
-            </ul>
+            </ol>
           </div>
         </section>
 
