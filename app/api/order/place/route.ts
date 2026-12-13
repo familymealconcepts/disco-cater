@@ -19,7 +19,9 @@ import { assertRestaurantOrderable, orderableErrorBody } from '../../../../lib/r
 import { getCustomerSession } from '../../../../lib/customer-auth'
 import { checkoutOptOutSource, optOutEmails, recordPrivacyOptOutEvents } from '../../../../lib/privacy-opt-out-events'
 import { alertPaidOrderMissing } from '../../../../lib/order/missing-order-alert'
-import { recordFunnelStage } from '../../../../lib/checkout-funnel'
+import { recordFunnelStage, recordFunnelRefusal } from '../../../../lib/checkout-funnel'
+import { funnelRequestContext } from '../../../../lib/checkout-funnel-context'
+import { fmRefusalCode, routeFromSourceOfOrder, type RefusalCode } from '../../../../lib/checkout-funnel-signals'
 import { stampCheckoutContactOrderPlaced } from '../../../../lib/checkout-contacts'
 import { ACQUISITION_COOKIE, parseAcquisitionCookie, recordOrderAcquisition, checkoutPagePath, sourceForCheckoutPage, recordCheckoutPath } from '../../../../lib/attribution'
 import { checkDinerEmailDomain } from '../../../../lib/diner-email-domain'
@@ -309,9 +311,59 @@ async function mirrorOrderToNeon(args: {
   }
 }
 
+// ── EVERY REFUSAL IS RECORDED ON THE CHECKOUT FUNNEL (Peter, 2026-12-13) ──────
+// Each refusal below names its code with refuse(); FamilyMeal's own refusals keep FamilyMeal's
+// label (fm_<label>). POST records the code on the session's funnel row after the answer is
+// decided, off the response path, so recording can never change what the diner is told. The
+// codes are listed in lib/checkout-funnel-signals.ts.
+interface PlaceRefusal { body: Record<string, unknown> | null; code: string | null }
+
+function refuse(r: PlaceRefusal, code: RefusalCode, json: unknown, status: number): NextResponse {
+  r.code = code
+  return NextResponse.json(json, { status })
+}
+
 export async function POST(req: NextRequest) {
+  const refusal: PlaceRefusal = { body: null, code: null }
+  const res = await placeOrder(req, refusal)
+  if (res.status >= 400) {
+    const b = refusal.body
+    const sessionId = typeof b?.funnelSessionId === 'string' ? b.funnelSessionId : ''
+    const restaurantRef = typeof b?.restaurantRef === 'string' ? b.restaurantRef : ''
+    if (sessionId && restaurantRef) {
+      const code = refusal.code || `http_${res.status}`
+      try {
+        waitUntil(
+          funnelRequestContext(req)
+            .then((ctx) => recordFunnelRefusal({ sessionId, restaurantReference: restaurantRef, code, internalReason: ctx.internalReason }))
+            .catch((e) => console.error('[order/place] funnel refusal capture failed (non-fatal):', e instanceof Error ? e.message : e)),
+        )
+      } catch (e) {
+        console.error('[order/place] funnel refusal capture failed (non-fatal):', e instanceof Error ? e.message : e)
+      }
+    }
+  }
+  return res
+}
+
+// ORDER_PLACED, with who and what the session is (lib/checkout-funnel-context.ts). 1P/3P comes
+// from the order's own source, the answer the order itself was attributed with.
+function recordPlaced(req: NextRequest, sessionId: string, restaurantRef: string, orderReference: string, sourceOfOrder: unknown): Promise<void> {
+  return funnelRequestContext(req).then((ctx) => recordFunnelStage({
+    sessionId,
+    restaurantReference: restaurantRef,
+    stage: 'ORDER_PLACED',
+    orderReference,
+    device: ctx.device,
+    route: routeFromSourceOfOrder(typeof sourceOfOrder === 'string' ? sourceOfOrder : null) ?? ctx.route,
+    internalReason: ctx.internalReason,
+  }))
+}
+
+async function placeOrder(req: NextRequest, refusal: PlaceRefusal): Promise<NextResponse> {
   try {
     const body = await req.json()
+    refusal.body = body && typeof body === 'object' ? body : null
 
     // ── A DINER EMAIL THAT CAN'T RECEIVE MAIL IS REFUSED (lib/diner-email-domain.ts)
     // The email typed at checkout, unless it is the signed-in diner's own account
@@ -322,7 +374,7 @@ export async function POST(req: NextRequest) {
         const signedIn = await getCustomerSession(req).catch(() => null)
         if (!signedIn?.email || signedIn.email.toLowerCase() !== typed.toLowerCase()) {
           const check = await checkDinerEmailDomain(typed)
-          if (!check.ok) return NextResponse.json({ error: check.error, suggestion: check.suggestion }, { status: 400 })
+          if (!check.ok) return refuse(refusal, 'email_undeliverable', { error: check.error, suggestion: check.suggestion }, 400)
         }
       }
     }
@@ -354,7 +406,7 @@ export async function POST(req: NextRequest) {
       const orderable = await assertRestaurantOrderable(String(body.restaurantRef))
       if (!orderable.orderable) {
         const { body: errBody, status } = orderableErrorBody(orderable)
-        return NextResponse.json(errBody, { status })
+        return refuse(refusal, 'restaurant_not_orderable', errBody, status)
       }
     }
 
@@ -365,10 +417,10 @@ export async function POST(req: NextRequest) {
     if (body?.restaurantRef && await isDiscoNativeRestaurant(body.restaurantRef)) {
       const session = await getCustomerSession(req)
       if (!session?.email) {
-        return NextResponse.json({ error: 'Please log in to place your order.' }, { status: 401 })
+        return refuse(refusal, 'signed_out', { error: 'Please log in to place your order.' }, 401)
       }
       const stripe = stripeClient()
-      if (!stripe) return NextResponse.json({ error: 'Payment is temporarily unavailable.' }, { status: 503 })
+      if (!stripe) return refuse(refusal, 'payment_unavailable', { error: 'Payment is temporarily unavailable.' }, 503)
 
       // Saved card (Disco vault): resolve the customer's default vault card
       // server-side — never trust client-supplied Stripe ids. The native PI is
@@ -385,7 +437,7 @@ export async function POST(req: NextRequest) {
         `) as Array<{ stripe_customer_id: string; stripe_payment_method_id: string }>
         const card = cardRows[0]
         if (!card?.stripe_customer_id || !card?.stripe_payment_method_id) {
-          return NextResponse.json({ error: 'No saved card on file. Please enter a card.' }, { status: 400 })
+          return refuse(refusal, 'no_saved_card', { error: 'No saved card on file. Please enter a card.' }, 400)
         }
         savedOpts = { customerId: card.stripe_customer_id }
         savedPaymentMethodId = card.stripe_payment_method_id
@@ -419,7 +471,7 @@ export async function POST(req: NextRequest) {
       // stripping separators, plus a required state) so the two checkout paths
       // cannot diverge on what counts as a valid exemption.
       const tx = parseTaxExempt({ ...(body as Record<string, unknown>), ...cd })
-      if (!tx.ok) return NextResponse.json({ error: tx.error }, { status: 400 })
+      if (!tx.ok) return refuse(refusal, 'tax_exempt_invalid', { error: tx.error }, 400)
 
       const outcome = await placeNativeCheckout({
         taxExempt: tx.applied,
@@ -444,7 +496,7 @@ export async function POST(req: NextRequest) {
         stripe,
         savedOpts,
       })
-      if (!outcome.ok) return NextResponse.json({ error: outcome.error }, { status: outcome.status })
+      if (!outcome.ok) return refuse(refusal, outcome.code ?? 'server_error', { error: outcome.error }, outcome.status)
       const result = outcome.result
 
       // Funnel capture: ORDER_PLACED, linked via order_reference — this is the
@@ -453,12 +505,7 @@ export async function POST(req: NextRequest) {
       // upsert's COALESCE keeps whatever the earlier stages already captured).
       if (typeof body?.funnelSessionId === 'string' && body.funnelSessionId) {
         waitUntil(
-          recordFunnelStage({
-            sessionId: body.funnelSessionId,
-            restaurantReference: body.restaurantRef,
-            stage: 'ORDER_PLACED',
-            orderReference: result.orderReference,
-          }).catch((e) => console.error('[order/place] funnel capture failed (non-fatal):', e instanceof Error ? e.message : e)),
+          recordPlaced(req, body.funnelSessionId, body.restaurantRef, result.orderReference, cd.sourceoforder).catch((e) => console.error('[order/place] funnel capture failed (non-fatal):', e instanceof Error ? e.message : e)),
         )
         // Abandoned-checkout list (006_checkout_contacts.sql): this session
         // converted. Same session id, same fire-and-forget shape; a no-op when no
@@ -531,16 +578,16 @@ export async function POST(req: NextRequest) {
           // The email is already in FM under a password Disco does not know.
           // Signing in supplies the real one — the order UI renders this
           // message and already has a sign-in form.
-          return NextResponse.json({
+          return refuse(refusal, 'signed_out', {
             error: 'Please sign in again to place this order — we need to confirm your FamilyMeal account.',
-          }, { status: 401 })
+          }, 401)
         }
       }
     }
 
     if (!token) {
       console.warn('[order/place] No FM JWT — order will NOT be placed. Customer must be logged in with a valid FM session.')
-      return NextResponse.json({ error: 'Authentication required. Please log in again.' }, { status: 401 })
+      return refuse(refusal, 'signed_out', { error: 'Authentication required. Please log in again.' }, 401)
     }
 
     // taxExemptApplied / taxAmount are Disco-only directives — pull them OUT of the
@@ -551,7 +598,7 @@ export async function POST(req: NextRequest) {
     // Disco-only, also never forwarded.
     const { restaurantRef, orderRef, taxExemptApplied, taxAmount, taxExemptState, companyName, note, restaurantPromoCode, serviceChargePct, funnelSessionId, ...placeBody } = body
     if (!restaurantRef || !orderRef) {
-      return NextResponse.json({ error: 'restaurantRef and orderRef required' }, { status: 400 })
+      return refuse(refusal, 'bad_request', { error: 'restaurantRef and orderRef required' }, 400)
     }
 
     // FM rejects formatted phone numbers ("Phone number has wrong format") — it
@@ -596,7 +643,7 @@ export async function POST(req: NextRequest) {
         // tax-inclusive amount while the receipt shows tax-exempt is an overcharge.
         if (!stripe || !paymentIntentId) {
           console.error('[order/place] tax exempt requested but no Stripe key / PaymentIntent — refusing to overcharge')
-          return NextResponse.json({ error: 'Tax exempt could not be applied. Please try again or proceed without tax exemption.' }, { status: 502 })
+          return refuse(refusal, 'tax_exempt_failed', { error: 'Tax exempt could not be applied. Please try again or proceed without tax exemption.' }, 502)
         }
         try {
           const pi = await stripe.paymentIntents.retrieve(paymentIntentId)
@@ -607,7 +654,7 @@ export async function POST(req: NextRequest) {
           console.log(`[order/place] Tax exempt applied (serverTax=${serverTax}, used=${tax}) — PI from $${originalTotal.toFixed(2)} to $${taxExemptCharge.toFixed(2)}`)
         } catch (e) {
           console.error('[order/place] tax-exempt PI update failed:', e instanceof Error ? e.message : e)
-          return NextResponse.json({ error: 'Tax exempt could not be applied. Please try again or proceed without tax exemption.' }, { status: 502 })
+          return refuse(refusal, 'tax_exempt_failed', { error: 'Tax exempt could not be applied. Please try again or proceed without tax exemption.' }, 502)
         }
       }
     }
@@ -624,7 +671,7 @@ export async function POST(req: NextRequest) {
       const paymentIntentId = extractPaymentIntentId(data)
       if (!stripe || !paymentIntentId) {
         console.error('[order/place] restaurant promo requested but no Stripe key / PaymentIntent — refusing to charge full price')
-        return NextResponse.json({ error: 'Promo code could not be applied. Please remove it and try again.' }, { status: 502 })
+        return refuse(refusal, 'promo_failed', { error: 'Promo code could not be applied. Please remove it and try again.' }, 502)
       }
       const fmCheckout = ((fmInnerLog.checkoutPublicResponseDto as Record<string, unknown>) ?? fmInnerLog) as Record<string, unknown>
       try {
@@ -639,11 +686,11 @@ export async function POST(req: NextRequest) {
         })
       } catch (e) {
         console.error('[order/place] restaurant promo apply error:', e instanceof Error ? e.message : e)
-        return NextResponse.json({ error: 'Promo code could not be applied. Please remove it and try again.' }, { status: 502 })
+        return refuse(refusal, 'promo_failed', { error: 'Promo code could not be applied. Please remove it and try again.' }, 502)
       }
       if (!restaurantPromoApplied.applied) {
         console.error('[order/place] restaurant promo NOT applied:', restaurantPromoApplied.reason, 'code', restaurantPromoCode)
-        return NextResponse.json({ error: 'Promo code could not be applied. Please remove it and try again.' }, { status: 502 })
+        return refuse(refusal, 'promo_failed', { error: 'Promo code could not be applied. Please remove it and try again.' }, 502)
       }
       console.log(`[order/place] restaurant promo ${restaurantPromoCode} applied (${restaurantPromoApplied.moneyFlow}): charge $${restaurantPromoApplied.newAmount?.toFixed(2)}, transfer ${restaurantPromoApplied.newTransfer != null ? '$' + restaurantPromoApplied.newTransfer.toFixed(2) : 'n/a'}`)
     }
@@ -678,12 +725,7 @@ export async function POST(req: NextRequest) {
       // deliberately omitted (the upsert's COALESCE keeps the earlier stages').
       if (typeof funnelSessionId === 'string' && funnelSessionId) {
         waitUntil(
-          recordFunnelStage({
-            sessionId: funnelSessionId,
-            restaurantReference: restaurantRef,
-            stage: 'ORDER_PLACED',
-            orderReference: orderRef,
-          }).catch((e) => console.error('[order/place] funnel capture failed (non-fatal):', e instanceof Error ? e.message : e)),
+          recordPlaced(req, funnelSessionId, restaurantRef, orderRef, ((placeBody as Record<string, unknown>).checkoutDetails as Record<string, unknown> | undefined)?.sourceoforder).catch((e) => console.error('[order/place] funnel capture failed (non-fatal):', e instanceof Error ? e.message : e)),
         )
         // Abandoned-checkout list: this session converted (see the native path above).
         try {
@@ -710,6 +752,8 @@ export async function POST(req: NextRequest) {
       data.restaurantPromoDiscountPct = restaurantPromoApplied.discountPct
     }
 
+    // FamilyMeal refused: keep its own reason (its `label`) as the funnel's refusal code.
+    if (!res.ok) refusal.code = fmRefusalCode(data, res.status)
     return NextResponse.json(data, { status: res.status })
   } catch (e) {
     // DIAGNOSTIC: surface the real error instead of swallowing it. The previous
@@ -717,6 +761,6 @@ export async function POST(req: NextRequest) {
     // failures impossible to diagnose. Log the full error + return its message.
     const detail = e instanceof Error ? e.message : String(e)
     console.error('[order/place] FAILED:', detail, e instanceof Error ? e.stack : '')
-    return NextResponse.json({ error: 'Failed to place order', detail }, { status: 500 })
+    return refuse(refusal, 'server_error', { error: 'Failed to place order', detail }, 500)
   }
 }

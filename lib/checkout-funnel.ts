@@ -1,5 +1,6 @@
 import { sql, withDiscoTables, runCheckoutFunnelMigrations } from './db'
 import { type FunnelStage, FUNNEL_STAGE_RANK, FUNNEL_STAGE_TIMESTAMP_COLUMN } from './checkout-funnel-shared'
+import type { FunnelDevice, FunnelRoute, InternalReason } from './checkout-funnel-signals'
 
 export type { FunnelStage } from './checkout-funnel-shared'
 
@@ -25,6 +26,12 @@ export interface RecordFunnelStageInput {
   // stage omits it and relies on the COALESCE below to carry the value forward.
   selectedOrderDate?: string | null
   selectedOrderTime?: string | null
+  // Who and what the session is (lib/checkout-funnel-context.ts). device and route refresh to the
+  // latest known value like the cart snapshot; internalReason is sticky -- once a row is marked as
+  // our own traffic it stays marked, and keeps the first reason it was marked for.
+  device?: FunnelDevice | null
+  route?: FunnelRoute | null
+  internalReason?: InternalReason | null
 }
 
 // Upserts disco_checkout_funnel_sessions, keyed by session_id. Never an event
@@ -51,8 +58,9 @@ async function writeStage(input: RecordFunnelStageInput): Promise<void> {
     `INSERT INTO disco_checkout_funnel_sessions (
        session_id, restaurant_reference, fulfillment_type, furthest_stage, furthest_stage_rank,
        cart_value_cents, item_count, order_reference, contact_entered, selected_order_date, selected_order_time,
+       device, route, is_internal, internal_reason,
        ${stageColumn}, created_at, updated_at
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), NOW(), NOW())
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW(), NOW(), NOW())
      ON CONFLICT (session_id) DO UPDATE SET
        -- Monotonic: only advance furthest_stage, never regress it.
        furthest_stage = CASE WHEN EXCLUDED.furthest_stage_rank > disco_checkout_funnel_sessions.furthest_stage_rank
@@ -66,6 +74,11 @@ async function writeStage(input: RecordFunnelStageInput): Promise<void> {
        selected_order_date = COALESCE(EXCLUDED.selected_order_date, disco_checkout_funnel_sessions.selected_order_date),
        selected_order_time = COALESCE(EXCLUDED.selected_order_time, disco_checkout_funnel_sessions.selected_order_time),
        contact_entered = disco_checkout_funnel_sessions.contact_entered OR EXCLUDED.contact_entered,
+       device = COALESCE(EXCLUDED.device, disco_checkout_funnel_sessions.device),
+       route = COALESCE(EXCLUDED.route, disco_checkout_funnel_sessions.route),
+       -- Sticky: our own traffic stays marked, with the first reason found.
+       is_internal = disco_checkout_funnel_sessions.is_internal OR EXCLUDED.is_internal,
+       internal_reason = COALESCE(disco_checkout_funnel_sessions.internal_reason, EXCLUDED.internal_reason),
        -- This stage's timestamp is set once (first reach) and never overwritten.
        ${stageColumn} = COALESCE(disco_checkout_funnel_sessions.${stageColumn}, EXCLUDED.${stageColumn}),
        updated_at = NOW()`,
@@ -81,6 +94,38 @@ async function writeStage(input: RecordFunnelStageInput): Promise<void> {
       contactEntered,
       input.selectedOrderDate ?? null,
       input.selectedOrderTime ?? null,
+      input.device ?? null,
+      input.route ?? null,
+      !!input.internalReason,
+      input.internalReason ?? null,
     ],
   )
+}
+
+// A refused checkout: the code of the latest refusal, when, and how many so far. Updates the
+// session's existing row only (every session has one from its first stage); a refusal for a session
+// with no row has nothing to describe and is dropped. Same contract as recordFunnelStage: can throw,
+// and every caller swallows it off the response path, so recording a refusal can never change
+// what the diner is told.
+export async function recordFunnelRefusal(input: {
+  sessionId: string
+  restaurantReference: string
+  code: string
+  internalReason?: InternalReason | null
+}): Promise<void> {
+  const { sessionId, restaurantReference, code } = input
+  if (!sessionId || !restaurantReference || !code) return
+  await withDiscoTables(async () => {
+    await sql.query(
+      `UPDATE disco_checkout_funnel_sessions SET
+         last_refusal_code = $3,
+         last_refusal_at = NOW(),
+         refusal_count = refusal_count + 1,
+         is_internal = is_internal OR $4,
+         internal_reason = COALESCE(internal_reason, $5),
+         updated_at = NOW()
+       WHERE session_id = $1 AND restaurant_reference = $2`,
+      [sessionId, restaurantReference, code.slice(0, 64), !!input.internalReason, input.internalReason ?? null],
+    )
+  }, runCheckoutFunnelMigrations)
 }

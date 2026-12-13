@@ -76,6 +76,24 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(ORG_SCHEMA) }}
         />
 
+        {/* Team browser switch (Peter, 2026-12-13): any page with ?internal=1 marks this browser as
+            the team's -- the same disco_internal=true cookie NM OS's team browser page sets (same
+            lifetime and domain), so GA4, Clarity, RB2B, Apollo, the ad tags and the checkout funnel
+            all leave it out. ?internal=0 unmarks it. beforeInteractive, so it is set before any tag
+            on that same page reads it. Only the cookie changes; the page is otherwise untouched. */}
+        <Script id="internal-switch" strategy="beforeInteractive">{`
+          try {
+            var discoInternalParam = new URLSearchParams(window.location.search).get('internal');
+            if (discoInternalParam === '1' || discoInternalParam === '0') {
+              var discoHost = window.location.hostname.toLowerCase();
+              var discoDomain = (discoHost === 'discocater.com' || /\\.discocater\\.com$/.test(discoHost)) ? '; Domain=discocater.com; Secure' : '';
+              document.cookie = discoInternalParam === '1'
+                ? 'disco_internal=true; Path=/; Max-Age=34560000; SameSite=Lax' + discoDomain
+                : 'disco_internal=; Path=/; Max-Age=0; SameSite=Lax' + discoDomain;
+            }
+          } catch (e) {}
+        `}</Script>
+
         {/* Google Analytics */}
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=G-KQV7RLHXTH"
