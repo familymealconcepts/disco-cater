@@ -4,7 +4,9 @@ import { sanitizePhoneFields } from '../../../../lib/utils/phone'
 import { fmFetch } from '../../../../lib/fm-fetch'
 import { isDiscoNativeRestaurant, priceNativeFmDto, isNativeOrderingOpen } from '../../../../lib/order/native-checkout'
 import { previewRestaurantFundedDiscount, dinerMessageForRestaurantPromoReason } from '../../../../lib/promo-apply'
-import { recordFunnelStage, isTrackableInitStage } from '../../../../lib/checkout-funnel'
+import { recordFunnelStage, recordFunnelRefusal, isTrackableInitStage } from '../../../../lib/checkout-funnel'
+import { funnelRequestContext } from '../../../../lib/checkout-funnel-context'
+import { fmRefusalCode, type RefusalCode } from '../../../../lib/checkout-funnel-signals'
 import { assertRestaurantOrderable, orderableErrorBody } from '../../../../lib/restaurant-orderable'
 import { previewHasFreeDelivery } from '../../../../lib/promotions/checkout-preview'
 
@@ -67,6 +69,17 @@ export async function POST(req: NextRequest) {
     } = body
     if (!restaurantRef) return NextResponse.json({ error: 'restaurantRef required' }, { status: 400 })
 
+    // A refusal here (before or as checkout opens) is recorded on the session's funnel row, like
+    // /api/order/place's. Off the response path; never changes the answer.
+    function trackRefusal(code: RefusalCode | string) {
+      if (typeof funnelSessionId !== 'string' || !funnelSessionId) return
+      waitUntil(
+        funnelRequestContext(req)
+          .then((ctx) => recordFunnelRefusal({ sessionId: funnelSessionId, restaurantReference: restaurantRef, code, internalReason: ctx.internalReason }))
+          .catch((e) => console.error('[order/init] funnel refusal capture failed (non-fatal):', e instanceof Error ? e.message : e)),
+      )
+    }
+
     // Earliest cheap refusal for an archived / ordering-disabled restaurant.
     // The page-level gate (shared.tsx) used to be the ONLY thing stopping this,
     // which a direct API call or an already-open tab walks straight around.
@@ -74,6 +87,7 @@ export async function POST(req: NextRequest) {
     const orderable = await assertRestaurantOrderable(restaurantRef)
     if (!orderable.orderable) {
       const { body: errBody, status } = orderableErrorBody(orderable)
+      trackRefusal('restaurant_not_orderable')
       return NextResponse.json(errBody, { status })
     }
 
@@ -87,14 +101,17 @@ export async function POST(req: NextRequest) {
     function trackInit() {
       if (!isTrackableInitStage(funnelStage) || !funnelSessionId) return
       waitUntil(
-        recordFunnelStage({
+        funnelRequestContext(req).then((ctx) => recordFunnelStage({
           sessionId: funnelSessionId,
           restaurantReference: restaurantRef,
           stage: funnelStage,
           fulfillmentType: funnelFulfillmentType === 'PICKUP' || funnelFulfillmentType === 'DELIVERY' ? funnelFulfillmentType : null,
           cartValueCents: Number.isFinite(funnelCartValueCents) ? funnelCartValueCents : null,
           itemCount: Number.isFinite(funnelItemCount) ? funnelItemCount : null,
-        }).catch((e) => console.error('[order/init] funnel capture failed (non-fatal):', e instanceof Error ? e.message : e)),
+          device: ctx.device,
+          route: ctx.route,
+          internalReason: ctx.internalReason,
+        })).catch((e) => console.error('[order/init] funnel capture failed (non-fatal):', e instanceof Error ? e.message : e)),
       )
     }
 
@@ -102,6 +119,7 @@ export async function POST(req: NextRequest) {
     // return the FM response envelope the client already reads. ──
     if (await isDiscoNativeRestaurant(restaurantRef)) {
       if (!(await isNativeOrderingOpen(restaurantRef))) {
+        trackRefusal('ordering_off')
         return NextResponse.json({ error: 'This restaurant is not currently accepting online orders.' }, { status: 403 })
       }
       const priced = await priceNativeFmDto(body, { freeDelivery: await previewHasFreeDelivery(req, restaurantRef, body) })
@@ -122,6 +140,8 @@ export async function POST(req: NextRequest) {
     if (res.ok) {
       await applyPreviewDiscount(data, body)
       trackInit()
+    } else {
+      trackRefusal(fmRefusalCode(data, res.status))
     }
     return NextResponse.json(data, { status: res.status })
   } catch {

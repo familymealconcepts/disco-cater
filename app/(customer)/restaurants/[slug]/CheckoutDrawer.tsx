@@ -12,7 +12,7 @@ import { adTrackingOptedOut } from '../../../../lib/privacy-choices'
 import { sanitizePhone, formatPhoneDisplay } from '../../../../lib/utils/phone'
 import { formatTimeWindow } from '../../../../lib/utils/deliveryTimeWindow'
 import { FulfillmentDateTime } from '../../../components/FulfillmentDateTime'
-import { postFunnelStage, postCheckoutContact } from '../../../../lib/utils/funnel-session'
+import { postFunnelStage, postFunnelRefusal, postCheckoutContact } from '../../../../lib/utils/funnel-session'
 import { formatTime12 } from '../../../../lib/utils/time'
 import { suggestDinerEmail } from '../../../../lib/diner-email-suggest'
 import { placeRefusalMessage } from '../../../../lib/place-refusal-message'
@@ -917,6 +917,12 @@ export default function CheckoutDrawer({
   function trackPaymentFailed(errorType: string) {
     if (isDirectEntry) return
     trackEvent('checkout_payment_failed', { restaurant_name: restaurantName, total: trackingTotal, error_type: errorType })
+    // Checkout funnel: the refusal reason. 'exception' is skipped: it is also what a refused
+    // /api/order/place lands on here, and the server has already recorded that refusal's own
+    // code, which this would overwrite with a vaguer one.
+    if (funnelSessionId && errorType !== 'exception') {
+      postFunnelRefusal({ sessionId: funnelSessionId, restaurantReference: fmRef, errorType })
+    }
   }
 
   // GA funnel: order completed -- also the Google Ads conversion (lib/checkout-conversion.ts).

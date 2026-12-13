@@ -56,16 +56,40 @@ export interface PostFunnelStageInput {
 // mistakenly awaits it never sees a rejection.
 export function postFunnelStage(input: PostFunnelStageInput): void {
   if (!input.sessionId || !input.restaurantReference) return
+  sendTrack({ ...input })
+}
+
+// Two facts only the browser knows, added to every capture call so no call site can forget them:
+// the page the checkout is on (the server's 1P/3P rule falls back to it when the Referer header is
+// missing) and navigator.webdriver, which every Playwright/Puppeteer/Selenium browser sets -- so
+// our own automated checks mark themselves as ours. Device is NOT sent: the server reads it from
+// the User-Agent header.
+function sendTrack(body: Record<string, unknown>): void {
   try {
+    let automated = false
+    let checkoutPath: string | null = null
+    try { automated = navigator.webdriver === true } catch { /* unreadable: not automated */ }
+    try { checkoutPath = window.location.pathname } catch { /* no page path */ }
     fetch('/api/checkout-funnel/track', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
+      body: JSON.stringify({ ...body, automated, checkoutPath }),
       keepalive: true, // let it land even if this fires right before navigation
     }).catch(() => {})
   } catch {
     /* never let a capture call throw into the checkout flow */
   }
+}
+
+// The card step failed in the browser (declined, tokenization error, confirm not 'succeeded').
+// The server records every other refusal itself; this one happens in Stripe after
+// /api/order/place has answered, so only the browser sees it. Same fire-and-forget contract.
+// errorType is CheckoutDrawer's GA4 error_type; it is stored as payment_<errorType>.
+export function postFunnelRefusal(input: { sessionId: string; restaurantReference: string; errorType: string }): void {
+  if (!input.sessionId || !input.restaurantReference) return
+  const type = String(input.errorType || '').toLowerCase().replace(/[^a-z0-9_]+/g, '_').slice(0, 40)
+  if (!type) return
+  sendTrack({ sessionId: input.sessionId, restaurantReference: input.restaurantReference, refusal: `payment_${type}` })
 }
 
 export interface PostCheckoutContactInput {
