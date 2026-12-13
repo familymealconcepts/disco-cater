@@ -14,9 +14,11 @@ import {
 } from './_home/content'
 
 // Peter (Dec 10): search defaults to New York, prefilled and clearable (Resy's
-// behaviour). Submitted as-is it opens the New York city page; anything else typed
-// or picked opens the catering map.
+// behaviour). Peter (Dec 12): every search opens the catering map, never a city
+// page. Submitted as-is, New York opens the map centred on New York (fixed point,
+// no geocoder round trip); anything else typed or picked is located as before.
 const DEFAULT_LOCATION = 'New York, NY'
+const NYC_CENTER = { lat: 40.7128, lng: -74.006 }
 const NYC_ALIASES = new Set(['new york, ny', 'new york', 'nyc', 'new york city', 'new york, new york', 'manhattan'])
 
 type Suggestion = { lat: number; lng: number; label: string }
@@ -111,7 +113,7 @@ export default function HomeClient() {
     setMenuOpen(false)
     setError('')
     if (!query) { router.push(withGuests(ALL_RESTAURANTS_HREF)); return }
-    if (NYC_ALIASES.has(query.toLowerCase())) { router.push(withGuests(NYC_HREF)); return }
+    if (NYC_ALIASES.has(query.toLowerCase())) { router.push(withGuests(`/fullmap?lat=${NYC_CENTER.lat}&lng=${NYC_CENTER.lng}&q=${encodeURIComponent(DEFAULT_LOCATION)}`)); return }
     setLoading(true)
     try {
       // A cuisine/food word ("Italian", "BBQ") is a restaurant search, not a
