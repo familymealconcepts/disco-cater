@@ -77,7 +77,13 @@ export default function HomeClient() {
 
   // Close the dropdown on an outside click.
   useEffect(() => {
-    function onDown(e: MouseEvent) { if (fieldRef.current && !fieldRef.current.contains(e.target as Node)) setMenuOpen(false) }
+    // Not on the Find catering button: on phone the open menu sits above it, so
+    // closing it on press moved the button up before the tap finished and the
+    // tap was lost. Submitting closes the menu itself.
+    function onDown(e: MouseEvent) {
+      if ((e.target as Element | null)?.closest?.('.hm-find')) return
+      if (fieldRef.current && !fieldRef.current.contains(e.target as Node)) setMenuOpen(false)
+    }
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
   }, [])
