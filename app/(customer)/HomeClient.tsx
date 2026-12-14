@@ -33,7 +33,6 @@ export default function HomeClient() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
   const [active, setActive] = useState(-1)
-  const [phoneSearchOpen, setPhoneSearchOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const fieldRef = useRef<HTMLDivElement>(null)
   // Admin-managed cuisine names, so a typed "Poke" etc. routes as a cuisine
@@ -175,23 +174,7 @@ export default function HomeClient() {
               <span className="hm-badge">{HERO_IMAGE.badge}</span>
             </div>
 
-            {/* Phone: a compact "Find catering" bar sits on the photo's bottom edge and
-                opens the full search (the boards' mobile pattern). */}
-            {!phoneSearchOpen && (
-              <button type="button" className="hm-pill" onClick={() => { setPhoneSearchOpen(true); setTimeout(() => inputRef.current?.focus(), 30) }}>
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" /><path d="M13 13l5 5" /></svg>
-                <span className="hm-pill-text"><span className="hm-pill-t">Find catering</span><span className="hm-pill-s">{address.trim() || 'Any location'}{guestsParam() ? ` · ${guestsParam()} guests` : ''}</span></span>
-                <span className="hm-pill-go" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 10h14M12 5l5 5-5 5" /></svg></span>
-              </button>
-            )}
-
-            <form className={`hm-search${phoneSearchOpen ? ' open' : ''}`} role="search" aria-label="Find catering" onSubmit={handleSearch}>
-              <div className="hm-search-head">
-                <span>Find catering</span>
-                <button type="button" aria-label="Close search" className="hm-clear" onClick={() => setPhoneSearchOpen(false)}>
-                  <svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M5 5l12 12M17 5L5 17" /></svg>
-                </button>
-              </div>
+            <form className="hm-search" role="search" aria-label="Find catering" onSubmit={handleSearch}>
               <div className="hm-field hm-field-loc" ref={fieldRef}>
                 <label htmlFor="hm-location" className="hm-label">Location</label>
                 <div className="hm-input-row">
@@ -387,7 +370,7 @@ const HOME_CSS = `
 .hm-lede { margin: 2px 0 0; font-size: 19px; line-height: 1.45; color: ${SITE.text2}; max-width: 27em; }
 .hm-see-all { margin: 0; font-size: 15px; font-weight: 700; }
 .hm-see-all a { color: ${SITE.accent}; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
-.hm-phone, .hm-pill, .hm-search-head { display: none; }
+.hm-phone { display: none; }
 .hm-hero-photo { position: relative; min-height: 0; overflow: hidden; border-radius: 6px; background: ${SITE.warm}; }
 .hm-badge { position: absolute; right: 14px; top: 14px; font-size: 13px; font-weight: 600; color: #fff; border: 1px solid rgba(255,255,255,0.85); border-radius: 999px; padding: 4px 12px; background: rgba(30,26,29,0.35); }
 .hm-search { position: absolute; left: var(--hm-gut); bottom: 24px; z-index: 5; width: min(940px, calc(100% - 2 * var(--hm-gut))); box-sizing: border-box; display: flex; align-items: flex-end; gap: 16px 28px; padding: 14px 14px 14px 30px; background: #fff; border: 1px solid ${SITE.line}; border-radius: 48px; box-shadow: 0 18px 40px rgba(60, 20, 50, 0.12); }
@@ -464,14 +447,7 @@ const HOME_CSS = `
   .hm-hero-photo { height: auto; aspect-ratio: 4 / 3; }
   .hm-badge { right: auto; left: 12px; top: 12px; bottom: auto; font-size: 12px; padding: 3px 10px; }
   /* The search bar's centre sits on the photo's bottom edge (Peter, Dec 10). */
-  .hm-pill { position: relative; z-index: 5; margin: -34px 10px 0; display: flex; align-items: center; gap: 14px; padding: 10px 10px 10px 18px; min-height: 68px; box-sizing: border-box; border: 1px solid ${SITE.line}; border-radius: 34px; background: #fff; box-shadow: 0 14px 32px rgba(40,30,60,0.14); font: inherit; text-align: left; color: ${SITE.ink}; cursor: pointer; }
-  .hm-pill-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-  .hm-pill-t { font-size: 16px; font-weight: 700; }
-  .hm-pill-s { font-size: 13px; color: ${SITE.text3}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hm-pill-go { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 50%; background: ${SITE.accent}; color: #fff; display: flex; align-items: center; justify-content: center; }
-  .hm-search { display: none; position: relative; left: auto; bottom: auto; width: auto; margin: -34px 10px 0; flex-direction: column; align-items: stretch; gap: 16px; padding: 18px 20px 20px; border-radius: 28px; box-shadow: 0 14px 32px rgba(40,30,60,0.14); }
-  .hm-search.open { display: flex; }
-  .hm-search-head { display: flex; justify-content: space-between; align-items: center; margin: -6px -10px -6px 0; font-size: 17px; font-weight: 700; }
+  .hm-search { display: flex; position: relative; left: auto; bottom: auto; width: auto; margin: -34px 10px 0; flex-direction: column; align-items: stretch; gap: 16px; padding: 18px 20px 20px; border-radius: 28px; box-shadow: 0 14px 32px rgba(40,30,60,0.14); }
   .hm-field-loc, .hm-field-guests { flex: none; }
   .hm-menu { position: static; margin-top: 10px; width: 100%; max-width: none; box-shadow: none; }
   .hm-find { width: 100%; }
