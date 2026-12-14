@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css"
 import { AuthProvider } from './context/AuthContext'
@@ -8,16 +7,6 @@ import VisitorIdentification from './components/VisitorIdentification'
 import ClarityLoader from './components/ClarityLoader'
 import ConsentBanner from './components/ConsentBanner'
 import { OPT_OUT_EXPR } from '../lib/privacy-choices'
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: "Disco Cater",
@@ -162,7 +151,7 @@ export default function RootLayout({
         `}</Script>
       </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className="antialiased"
       >
         <AuthProvider>
           <AcquisitionCapture />

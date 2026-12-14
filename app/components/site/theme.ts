@@ -20,7 +20,7 @@ export const SITE = {
 export const LOGO_GRADIENT = 'linear-gradient(90deg,#6466E8 0%,#C044C8 50%,#F0468A 100%)'
 
 export const FONT_BODY = "var(--font-jost), 'Jost', system-ui, sans-serif"
-export const FONT_DISPLAY = FONT_BODY // the boards' default ("Modern sans"); Fraunces is var(--font-fraunces)
+export const FONT_DISPLAY = FONT_BODY // the boards' default ("Modern sans")
 
 /**
  * Applied once by the customer layout. Every customer page sets its font inline
@@ -31,7 +31,6 @@ export const FONT_DISPLAY = FONT_BODY // the boards' default ("Modern sans"); Fr
 export const SITE_CSS = `
 .dc-site, .dc-site *:not(svg):not(svg *) { font-family: ${FONT_BODY} !important; }
 .dc-site .dc-wordmark, .dc-site .dc-wordmark * { font-family: var(--font-wordmark), 'DM Sans', sans-serif !important; }
-.dc-site .dc-serif { font-family: var(--font-fraunces), Georgia, serif !important; }
 .mk-sr, .ds-sr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .ds-wrap { max-width: ${SITE.maxWidth}px; margin: 0 auto; padding-left: ${SITE.pad}px; padding-right: ${SITE.pad}px; box-sizing: border-box; }
 .ds-eyebrow { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: ${SITE.accent}; }

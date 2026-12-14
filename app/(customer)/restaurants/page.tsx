@@ -3,6 +3,10 @@ import { getMarketplaceRestaurants } from '../../../lib/marketplace-restaurants'
 import GlobalHeader from '../../components/GlobalHeader'
 import SiteFooter from '../../components/SiteFooter'
 
+// Refreshed hourly (Peter, 2026-12-14). It was built once per deploy and then frozen, so a restaurant
+// switched on or off didn't appear or disappear here until the next deploy.
+export const revalidate = 3600
+
 export const metadata = {
   title: 'All Restaurants — Disco Cater',
   description:
@@ -27,7 +31,18 @@ type Restaurant = {
 // available for catering orders," so it must only list restaurants that
 // actually are. Shared via lib/marketplace-restaurants.ts.
 async function getRestaurants(): Promise<Restaurant[]> {
-  const rows = await getMarketplaceRestaurants()
+  let rows: Awaited<ReturnType<typeof getMarketplaceRestaurants>>
+  try {
+    rows = await getMarketplaceRestaurants()
+  } catch (e) {
+    // During `next build` a database blip must not fail the whole deploy (Peter, 2026-12-14): build
+    // the page empty, say so loudly in the build log, and the hourly refresh fills it in. At runtime,
+    // re-throw instead: a failed hourly refresh then keeps serving the last good copy rather than
+    // replacing it with an empty directory.
+    if (process.env.NEXT_PHASE !== 'phase-production-build') throw e
+    console.error('[restaurants directory] DATABASE UNREACHABLE AT BUILD — page built EMPTY; it refreshes within the hour.', e instanceof Error ? e.message : e)
+    return []
+  }
   return rows
     .map((r): Restaurant => ({
       restaurant_reference: r.reference,
