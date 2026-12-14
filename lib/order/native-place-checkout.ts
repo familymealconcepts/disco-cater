@@ -10,6 +10,7 @@ import {
 import { effectiveOrderMinimum, orderMinimumMessage } from './platform-minimums'
 import { checkItemInventoryAvailability } from './native-inventory'
 import { checkCartMinimums } from './native-minimums'
+import type { RefusalCode } from '../checkout-funnel-signals'
 import { readyTimeForSlot } from '../scheduling/cutoffs'
 import { findActivatedFreeDelivery, reserveForOrder, releaseReservation, finalizeForOrder } from '../promotions/diner-promotions'
 import {
@@ -19,11 +20,11 @@ import {
 
 export type NativeCheckoutOutcome =
   | { ok: true; result: NativePlaceAndPayResult }
-  | { ok: false; status: number; error: string }
+  | { ok: false; status: number; error: string; code: RefusalCode }
 
 export type NativeInvoiceCheckoutOutcome =
   | { ok: true; result: NativeInvoiceResult }
-  | { ok: false; status: number; error: string }
+  | { ok: false; status: number; error: string; code: RefusalCode }
 
 export interface NativeCheckoutParams {
   restaurantReference: string
@@ -69,7 +70,9 @@ export interface NativeCheckoutParams {
 }
 
 interface BuiltNativeOrder { input: NativePlaceInput; promo: NativePromoResolution | null; freeDeliveryPromotionId: number | null }
-type BuildOutcome = { ok: true; built: BuiltNativeOrder } | { ok: false; status: number; error: string }
+// code: the checkout funnel's refusal code (lib/checkout-funnel-signals.ts), for /api/order/place to
+// record. Never shown to the diner; error is still the message.
+type BuildOutcome = { ok: true; built: BuiltNativeOrder } | { ok: false; status: number; error: string; code: RefusalCode }
 
 // Shared prelude for BOTH native money paths (card charge + invoice): the
 // ordering-open / closed-date gates, authoritative fulfillment + delivery fee, item
@@ -81,14 +84,14 @@ async function buildNativePlaceInput(params: NativeCheckoutParams): Promise<Buil
 
   // Online-ordering hard gate: a paused restaurant can never take an order.
   if (!(await isNativeOrderingOpen(ref))) {
-    return { ok: false, status: 403, error: 'This restaurant is not currently accepting online orders.' }
+    return { ok: false, status: 403, error: 'This restaurant is not currently accepting online orders.', code: 'ordering_off' }
   }
   // Closed-date backup for the Closed Days / Holidays block.
   const rawDate = String(cd.orderDate ?? '')
   const dmDate = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(rawDate)
   const orderDate = dmDate ? `${dmDate[3]}-${dmDate[2]}-${dmDate[1]}` : rawDate
   if (await isNativeDateClosed(ref, orderDate)) {
-    return { ok: false, status: 403, error: 'This restaurant is closed on the selected date.' }
+    return { ok: false, status: 403, error: 'This restaurant is closed on the selected date.', code: 'closed_date' }
   }
 
   // Items (and the menu they're tagged to) are resolved BEFORE the cap/date-time
@@ -104,7 +107,7 @@ async function buildNativePlaceInput(params: NativeCheckoutParams): Promise<Buil
   // just below: the picker only hides invalid options, it does not stop a direct
   // API call from sending its own. See lib/order/native-cart-reprice.ts.
   const repriced = await repriceCartFromMenu(ref, clientItems)
-  if (!repriced.ok) return { ok: false, status: repriced.status, error: repriced.error }
+  if (!repriced.ok) return { ok: false, status: repriced.status, error: repriced.error, code: 'item_unavailable' }
   if (repriced.corrected > 0) {
     // Not fatal — the menu price is simply used. Logged because a mismatch is
     // either a stale cart or someone sending their own prices, and both are
@@ -117,7 +120,7 @@ async function buildNativePlaceInput(params: NativeCheckoutParams): Promise<Buil
   // Daily order-capacity gate (max_orders_per_day) — checked right after the
   // date-level gates, before any pricing/promo/delivery work happens.
   if (await isNativeDailyCapReached(ref, orderDate, menuReference)) {
-    return { ok: false, status: 409, error: 'This restaurant has reached its maximum number of orders for the selected date. Please choose a different date.' }
+    return { ok: false, status: 409, error: 'This restaurant has reached its maximum number of orders for the selected date. Please choose a different date.', code: 'daily_cap' }
   }
   // Re-validate the requested date+time against the SAME scheduling rules the
   // checkout UI enforces (lead time, day-of-week window, Custom date-range
@@ -162,10 +165,11 @@ async function buildNativePlaceInput(params: NativeCheckoutParams): Promise<Buil
           ok: false,
           status: 400,
           error: `${names.join(', ')} ${names.length > 1 ? 'need' : 'needs'} ${hours} hours' notice. Please choose a date at least ${hours} hours from now, or remove ${names.length > 1 ? 'these items' : 'this item'}.`,
+          code: 'lead_time',
         }
       }
     }
-    return { ok: false, status: 400, error: 'The selected date/time is no longer available for this menu. Please choose a different date or time.' }
+    return { ok: false, status: 400, error: 'The selected date/time is no longer available for this menu. Please choose a different date or time.', code: 'date_time_unavailable' }
   }
 
   // 1P vs 3P attribution — the SAME signal the client sends the FM path
@@ -209,7 +213,7 @@ async function buildNativePlaceInput(params: NativeCheckoutParams): Promise<Buil
         ? `Only ${capCheck.remaining} left of "${capCheck.itemName}" for ${orderDate} — please reduce the quantity.`
         : `Not enough "${capCheck.itemName}" left for ${orderDate} — please reduce the quantity.`
       : `"${capCheck.itemName}" is no longer available for ${orderDate}.`
-    return { ok: false, status: 409, error: msg }
+    return { ok: false, status: 409, error: msg, code: 'inventory' }
   }
 
   // Item minimum quantity (min_quantity) + required modifier-group minimums
@@ -236,7 +240,7 @@ async function buildNativePlaceInput(params: NativeCheckoutParams): Promise<Buil
   // /api/order/item-minimums) is what keeps those carts valid.
   const minCheck = await checkCartMinimums(items)
   if (!minCheck.ok) {
-    return { ok: false, status: 400, error: minCheck.message }
+    return { ok: false, status: 400, error: minCheck.message, code: 'item_minimum' }
   }
 
   // Order-VALUE minimum (disco_menus.pickup_order_minimum / delivery_order_minimum)
@@ -293,7 +297,7 @@ async function buildNativePlaceInput(params: NativeCheckoutParams): Promise<Buil
       // here sees the sentence they already saw, not a second phrasing of it.
       const avail = await loadMenuFulfillmentAvailability(ref, menuReference).catch(() => ({ offersPickup: true, offersDelivery: true }))
       return {
-        ok: false, status: 400,
+        ok: false, status: 400, code: 'order_minimum',
         error: orderMinimumMessage({
           minimum: minForType, subtotal: rawSubtotal,
           orderType: requestedOrderType, offersPickup: avail.offersPickup !== false,
@@ -330,7 +334,7 @@ async function buildNativePlaceInput(params: NativeCheckoutParams): Promise<Buil
     freeDelivery: !!freeDeliveryPromotion,
   })
   if (!priced.deliveryValid) {
-    return { ok: false, status: 400, error: priced.deliveryMessage || 'That delivery address is not serviceable.' }
+    return { ok: false, status: 400, error: priced.deliveryMessage || 'That delivery address is not serviceable.', code: 'delivery_not_serviceable' }
   }
   // The time was validated as a SHIFTED third-party slot. If pricing resolved a
   // different fulfillment, that validation was for the wrong rules — refuse
@@ -338,14 +342,14 @@ async function buildNativePlaceInput(params: NativeCheckoutParams): Promise<Buil
   // always prices as third-party, so this should never fire.)
   if (shiftMinutes > 0 && priced.fulfillment !== 'THIRD_PARTY_DELIVERY') {
     console.error(`[native-place-checkout] shifted slot priced as ${priced.fulfillment}: restaurant=${ref} menu=${menuReference}`)
-    return { ok: false, status: 400, error: 'The selected date/time is no longer available for this menu. Please choose a different date or time.' }
+    return { ok: false, status: 400, error: 'The selected date/time is no longer available for this menu. Please choose a different date or time.', code: 'date_time_unavailable' }
   }
   // No real tax rate on file — refuse rather than charge at a fabricated 0%
   // (loadNativePricingConfig's `?? 0` is the same defect class as the residual
   // tax formula: a missing value is indistinguishable from a real zero unless
   // something upstream refuses to use it).
   if (!priced.breakdown.taxReliable) {
-    return { ok: false, status: 409, error: "This restaurant's tax rate isn't set up yet — orders can't be placed until it is. Contact support if this persists." }
+    return { ok: false, status: 409, error: "This restaurant's tax rate isn't set up yet — orders can't be placed until it is. Contact support if this persists.", code: 'tax_not_set_up' }
   }
   // Server-side half of the per-menu fulfillment-availability toggle
   // (disco_menus.offers_pickup/offers_delivery) — the picker UI already
@@ -355,10 +359,10 @@ async function buildNativePlaceInput(params: NativeCheckoutParams): Promise<Buil
   // let a direct API call place the order type the menu doesn't offer.
   const avail = await loadMenuFulfillmentAvailability(ref, menuReference)
   if (requestedOrderType === 'DELIVERY' && !avail.offersDelivery) {
-    return { ok: false, status: 400, error: 'This menu is pickup only — delivery isn\'t available for these items.' }
+    return { ok: false, status: 400, error: 'This menu is pickup only — delivery isn\'t available for these items.', code: 'delivery_not_offered' }
   }
   if (requestedOrderType === 'PICKUP' && !avail.offersPickup) {
-    return { ok: false, status: 400, error: 'This menu is delivery only — pickup isn\'t available for these items.' }
+    return { ok: false, status: 400, error: 'This menu is delivery only — pickup isn\'t available for these items.', code: 'pickup_not_offered' }
   }
   const promo = priced.promo
   // A code was submitted but didn't resolve AT PLACEMENT specifically (not just
@@ -408,14 +412,14 @@ async function buildNativePlaceInput(params: NativeCheckoutParams): Promise<Buil
 // here (see reserveNativeRestaurantPromoUse's own comment for why it's safe),
 // and one of them gets refused before Stripe is ever involved.
 async function reservePromoOrFail(promo: NativePromoResolution | null, params: NativeCheckoutParams, restaurantRef: string):
-  Promise<{ ok: true; reservationId: number | null } | { ok: false; status: number; error: string }> {
+  Promise<{ ok: true; reservationId: number | null } | { ok: false; status: number; error: string; code: RefusalCode }> {
   if (!promo) return { ok: true, reservationId: null }
   const r = await reserveNativeRestaurantPromoUse({
     promoId: promo.id, userEmail: params.customerEmail, maxUses: promo.maxUses, maxUsesPerUser: promo.maxUsesPerUser, restaurantRef,
   })
   if (!r.ok) {
     return {
-      ok: false, status: 409,
+      ok: false, status: 409, code: 'promo_limit',
       error: r.reason === 'max_uses'
         ? 'This promo code has reached its usage limit.'
         : 'You’ve already used this promo code the maximum number of times.',
@@ -441,7 +445,7 @@ export async function placeNativeCheckout(params: NativeCheckoutParams): Promise
   // the diner wasn't shown.
   if (freeDeliveryPromotionId != null && !(await reserveForOrder(freeDeliveryPromotionId))) {
     if (reserved.reservationId != null && promo) await releaseNativeRestaurantPromoUse(reserved.reservationId, promo.id)
-    return { ok: false, status: 409, error: 'Your free delivery promotion is no longer available. Please review your order total and try again.' }
+    return { ok: false, status: 409, error: 'Your free delivery promotion is no longer available. Please review your order total and try again.', code: 'free_delivery_gone' }
   }
 
   let result: NativePlaceAndPayResult

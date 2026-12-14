@@ -58,3 +58,23 @@ CREATE INDEX IF NOT EXISTS idx_checkout_funnel_order_reference ON disco_checkout
 -- Site Traffic abandoned-session list for why this was added).
 ALTER TABLE disco_checkout_funnel_sessions ADD COLUMN IF NOT EXISTS selected_order_date DATE;
 ALTER TABLE disco_checkout_funnel_sessions ADD COLUMN IF NOT EXISTS selected_order_time TEXT; -- raw 'HH:MM', matching the client's own selTime string
+
+-- Added 2026-12-13 (Peter): who and what each row is, so the Conversion Funnel can be cut by device
+-- and 1P/3P, exclude the team's own traffic, and say why a checkout was refused. Forward-only, like
+-- selected_order_date above: rows from before this stay NULL / false, by design. Still no PII --
+-- internal_reason names the RULE that matched (team_browser, team_account, super_admin, automated),
+-- never the account. One ALTER, so a cold start takes the table lock once, not seven times.
+--   device: 'mobile' | 'tablet' | 'desktop', from the User-Agent header (GA4's own categories).
+--   route: '1P' (the restaurant's /order/ link) | '3P' (a marketplace page) -- lib/attribution.ts's
+--     sourceForCheckoutPage, the rule orders are already attributed with. Latest value wins.
+--   is_internal: sticky -- once a row is marked it stays marked (lib/checkout-funnel.ts).
+--   last_refusal_code / last_refusal_at / refusal_count: every time checkout refuses this session
+--     (closed date, below minimum, card declined...), the code of the latest refusal and how many.
+ALTER TABLE disco_checkout_funnel_sessions
+  ADD COLUMN IF NOT EXISTS device TEXT,
+  ADD COLUMN IF NOT EXISTS route TEXT,
+  ADD COLUMN IF NOT EXISTS is_internal BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS internal_reason TEXT,
+  ADD COLUMN IF NOT EXISTS last_refusal_code TEXT,
+  ADD COLUMN IF NOT EXISTS last_refusal_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS refusal_count INTEGER NOT NULL DEFAULT 0;
