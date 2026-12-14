@@ -5,7 +5,6 @@ import { useSearchParams } from 'next/navigation'
 import { effectiveOrderMinimum, isThirdPartyDeliveryType, orderMinimumMessage } from '../../../../lib/order/platform-minimums'
 import Link from 'next/link'
 import GlobalHeader from '../../../components/GlobalHeader'
-import SiteFooter from '../../../components/SiteFooter'
 import UserMenu from '../../../components/UserMenu'
 import AuthModal from '../../../components/AuthModal'
 import { ModifierGroupBadge } from '../../../components/ModifierGroupBadge'
@@ -3121,7 +3120,6 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
         @media (max-width: 900px) {
           .order-sidebar { display: none !important; }
           .mobile-order-bar { display: block !important; }
-          .rc-footer-wrap { background: #fff; padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px)); }
         }
         /* Item detail modal height — leave a clear margin from the screen edges so
            it doesn't crowd the border on mobile (dvh accounts for browser chrome). */
@@ -3239,11 +3237,6 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
         orderContext={{ headcount: headcount ?? undefined, date: selDate || undefined, service: orderType }}
       />
       </main>
-      {/* The site footer on marketplace pages only: a first-party /order page carries no
-          Disco navigation (restaurants link to it from their own sites), and an embed has none. */}
-      {/* Below 900px the fixed order bar and the Ask Disco button sit over the bottom of the
-          page; the padding lets the footer scroll clear of both. */}
-      {!embedded && !isFirstParty && <div className="rc-footer-wrap"><SiteFooter /></div>}
     </div>
   )
 }
