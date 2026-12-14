@@ -16,7 +16,6 @@ const COL_A = [
   { href: '/contact', label: 'Contact' },
 ]
 const COL_B = [
-  { href: '/terms', label: 'Terms' },
   { href: '/privacy', label: 'Privacy policy' },
   { href: '/accessibility', label: 'Accessibility' },
   { href: '/contact?source=careers', label: 'Careers' },
@@ -46,7 +45,7 @@ export default function SiteFooter() {
       <div className="ds-wrap sf-grid">
         <div className="sf-col1">
           <Link href="/" aria-label="Disco Cater home"><Wordmark size={32} /></Link>
-          <p style={{ margin: 0, fontSize: 15, color: SITE.text3, maxWidth: '32ch' }}>Catering from the best premium restaurants.</p>
+          <p style={{ margin: 0, fontSize: 15, color: SITE.text3, maxWidth: '32ch' }}>Premium restaurant catering</p>
           <p style={{ margin: 'auto 0 0', paddingTop: 8, fontSize: 13, color: SITE.text3 }}>© 2026 Disco Cater. All rights reserved.</p>
         </div>
         <nav aria-label="Footer" className="sf-col2">

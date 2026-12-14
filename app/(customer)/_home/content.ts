@@ -82,9 +82,9 @@ export const PARTNER_LOGOS = [
 ]
 
 export const STEPS = [
-  { n: '1', title: 'Discover', body: 'Browse hand-picked restaurants and their catering menus.' },
+  { n: '1', title: 'Discover', body: 'Browse hand-picked restaurants and their catering menus (office, social, holiday, and more).' },
   { n: '2', title: 'Order', body: 'Choose your date/time, pickup or delivery, and select your menu items.' },
-  { n: '3', title: 'Enjoy', body: 'The restaurant delivers and sets up. We track every order.' },
+  { n: '3', title: 'Enjoy', body: 'We take care to ensure that communication, delivery and quality are at the highest standard.' },
 ]
 
 export const CONCIERGE_EMAIL = 'concierge@discocater.com'

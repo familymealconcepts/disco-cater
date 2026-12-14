@@ -167,7 +167,7 @@ export default function HomeClient() {
                 <span className="hm-l">So should your</span>
                 <span className="hm-l">catering.</span>
               </h1>
-              <p className="hm-lede">Order catering from New York’s best premium restaurants, for the office, the party and everything in between.</p>
+              <p className="hm-lede">Order catering from the best premium restaurants, for the office, the party and everything in between.</p>
               <p className="hm-see-all hm-desk"><Link href={ALL_RESTAURANTS_HREF}>See all restaurants →</Link></p>
             </div>
             <div className="hm-hero-photo">
