@@ -5,7 +5,7 @@ import { BRAND, MARKETING_CSS, PARTNER_LOGIN_HREF } from '../_marketing/brand'
 import MarketingFooter from '../_marketing/MarketingFooter'
 import GlobalHeader from '../../components/GlobalHeader'
 import { FAQ_IMAGE, WHY, RESTAURANT_TILES, VALUE_PROPS, STEPS, FAQS } from './content'
-// The hero is the homepage's "By invitation" photo, read from the same setting so the two stay one image (Peter, Dec 11).
+// The hero is the homepage's hand-picked-partners photo, read from the same setting so the two stay one image (Peter, Dec 11).
 import { PARTNERS_BACKGROUND } from '../_home/content'
 
 export const metadata: Metadata = {
