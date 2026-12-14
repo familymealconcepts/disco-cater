@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import Link from 'next/link'
 import GlobalHeader from '../../components/GlobalHeader'
 import { jsonLdString, faqPageJsonLd, serviceJsonLd } from '../../../lib/json-ld'
+import SiteFooter from '../../components/SiteFooter'
 
 // Shared server-rendered chrome + primitives for the four use-case landing
 // pages (corporate / holiday / social / meal-prep). Fully server-rendered for
@@ -17,15 +18,6 @@ const USE_CASES = [
   { slug: 'holiday-catering', label: 'Holiday Catering' },
   { slug: 'social-catering', label: 'Social Event Catering' },
   { slug: 'meal-prep', label: 'Meal Prep & Subscriptions' },
-]
-
-const CITY_FOOTER = [
-  { slug: 'new-york', name: 'New York' },
-  { slug: 'new-jersey', name: 'New Jersey' },
-  { slug: 'los-angeles', name: 'Los Angeles' },
-  { slug: 'chicago', name: 'Chicago' },
-  { slug: 'austin', name: 'Austin' },
-  { slug: 'seattle', name: 'Seattle' },
 ]
 
 const CSS = `
@@ -144,34 +136,6 @@ function AlsoSee({ current }: { current: string }) {
   )
 }
 
-function Footer() {
-  return (
-    <footer className="uc-footer">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-        <span style={{ fontSize: 13, color: '#727272' }}>Browse by City</span>
-        {CITY_FOOTER.map((c, i) => (
-          <span key={c.slug} style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-            {i > 0 && <span style={{ fontSize: 13, color: '#ddd' }}>·</span>}
-            <Link href={`/${c.slug}`} style={{ fontSize: 13, color: '#727272' }}>{c.name}</Link>
-          </span>
-        ))}
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 24, flexWrap: 'wrap' }}>
-        <a href="/for-restaurants" style={{ fontSize: 13, color: '#6466E8' }}>For Restaurants</a>
-        <span style={{ fontSize: 13, color: '#ddd' }}>·</span>
-        <a href="/privacy" style={{ fontSize: 13, color: '#727272' }}>Privacy Policy</a>
-        <span style={{ fontSize: 13, color: '#ddd' }}>·</span>
-        <a href="/privacy-choices" style={{ fontSize: 13, color: '#727272' }}>Your Privacy Choices</a>
-        <span style={{ fontSize: 13, color: '#ddd' }}>·</span>
-        <a href="/terms" style={{ fontSize: 13, color: '#727272' }}>Terms</a>
-        <span style={{ fontSize: 13, color: '#ddd' }}>·</span>
-        <a href="mailto:concierge@discocater.com" style={{ fontSize: 13, color: '#727272' }}>Contact</a>
-        <span style={{ fontSize: 13, color: '#ddd' }}>·</span>
-        <span style={{ fontSize: 13, color: '#ccc' }}>© 2026 Disco Cater</span>
-      </div>
-    </footer>
-  )
-}
 
 export function UseCaseShell({
   title, slug, ctaHeading, faq, description, children,
@@ -200,7 +164,7 @@ export function UseCaseShell({
         </div>
         <AlsoSee current={slug} />
       </main>
-      <Footer />
+      <SiteFooter />
     </>
   )
 }

@@ -2,6 +2,7 @@
 import GlobalHeader from '../../components/GlobalHeader'
 import Link from 'next/link'
 import Image from 'next/image'
+import SiteFooter from '../../components/SiteFooter'
 
 const GRADIENT = 'linear-gradient(90deg, #6B6EF9 0%, #C044C8 50%, #F0468A 100%)'
 const BLUE = '#5B6FE8'
@@ -305,13 +306,7 @@ export default function CompareClient() {
         </div>
       </main>
 
-      {/* ── Footer ─────────────────────────────────────────────────── */}
-      <footer style={{ borderTop: '1px solid #f0f0f0', padding: '20px 24px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <span style={{ fontSize: 12, color: '#bbb', fontFamily: "'DM Sans', sans-serif" }}>
-          <a href="mailto:concierge@discocater.com" style={{ color: '#bbb', textDecoration: 'none' }}>Contact</a>
-          {' · '}© {new Date().getFullYear()} Disco Cater
-        </span>
-      </footer>
+      <SiteFooter />
     </>
   )
 }

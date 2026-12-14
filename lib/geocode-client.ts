@@ -131,3 +131,23 @@ export function isCuisineQuery(query: string, extraCuisines: string[] = []): boo
   if (!q) return false
   return FOOD_WORDS.includes(q) || extraCuisines.some(c => c.trim().toLowerCase() === q)
 }
+
+/**
+ * Up to `limit` place suggestions for a partly typed location, for the homepage
+ * search's own dropdown (Mapbox autocomplete: a plain HTTPS call, so it works on
+ * every domain the site is served from). Resolves [] on any failure.
+ */
+export async function suggestLocations(query: string, limit = 5): Promise<GeocodeHit[]> {
+  const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN
+  const q = query.trim()
+  if (!token || q.length < 2) return []
+  try {
+    const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?access_token=${token}&autocomplete=true&limit=${limit}&country=US&types=${US_TYPES}`
+    const res = await fetch(url)
+    if (!res.ok) return []
+    const data = await res.json()
+    return (data?.features || [])
+      .filter((f: any) => Array.isArray(f?.center) && valid(f.center[1], f.center[0]))
+      .map((f: any) => ({ lat: f.center[1], lng: f.center[0], label: String(f.place_name || '').replace(/, United States$/, '') }))
+  } catch { return [] }
+}

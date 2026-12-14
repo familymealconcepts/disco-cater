@@ -49,13 +49,14 @@ export const RESTAURANT_TILES: { name: string; img: string }[] = [
   { name: 'Rosemary’s', img: img('rosemarys.jpg') },
 ]
 
-export const TOOLS = [
-  { icon: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4', title: 'Live order editing', body: 'Change the date or time, add or remove items, and swap selections after an order is placed.' },
-  { icon: 'M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5', title: 'Bulk menu editor', body: 'Update prices, descriptions and serving sizes across every location in one pass.' },
-  { icon: 'M3 12V4h8l10 10-8 8L3 12zM7.5 7.5h.01', title: 'Promo codes', body: 'Run flat or percentage discounts with caps, minimums, usage limits and first-time targeting.' },
-  { icon: 'M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM20 20v-1.5a3.5 3.5 0 0 0-2.5-3.3M15.5 4.2a3.5 3.5 0 0 1 0 6.6', title: 'Customers tab', body: 'See every customer’s contact details in one place, and export them anytime.' },
-  { icon: 'M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 9h4a1 1 0 0 1 1 1v11M2 21h20M8 8h3M8 12h3M8 16h3', title: 'Headcount and company at checkout', body: 'Know who you’re feeding and for which company before you start prep.' },
-  { icon: 'M7 3v7a2 2 0 0 0 4 0V3M9 3v18M17 3c-1.7 1-3 3.2-3 6v4h3v8', title: 'Optional utensils', body: 'Customers opt in to utensils on eligible menus. Less waste, no guessing.' },
+/** "On your terms": the six value props, in Peter's order and wording (Dec 12). */
+export const VALUE_PROPS = [
+  { n: '1', title: 'Complete Control', body: 'Own your customer data. Customize pricing, lead times, promo codes, and delivery — all on your terms.' },
+  { n: '2', title: 'Best-in-Class Delivery', body: 'Use your own drivers or tap into our catering-specific delivery integrations for seamless fulfillment.' },
+  { n: '3', title: 'Multi-Menu Tech', body: 'Separate menus for office, holiday, and event catering — deep customizations.' },
+  { n: '4', title: 'Lower Pricing', body: 'Our commission rates are lower than every major competitor. Keep more of what you earn.' },
+  { n: '5', title: 'No Risk', body: 'No upfront cost. No monthly fees. Go live in minutes, not weeks.' },
+  { n: '6', title: 'More Catering Orders', body: 'Simple enough!' },
 ]
 
 export const STEPS = [
@@ -68,10 +69,10 @@ export const FAQS: { q: string; a: string; link?: { href: string; label: string 
   { q: 'Who can join Disco?', a: 'Any restaurant is welcome to join Disco and use our platform to manage your catering operation and our marketplace to bring more customers to your ordering page. We tag select partners as Premium catering options.' },
   {
     q: 'What does it cost?',
-    a: `0% on orders from your own website and links. On marketplace orders Disco sends you: ${pct(DEFAULT_LEAD_GEN_ONE_PCT)} on a new customer’s first order at your location, ${pct(DEFAULT_LEAD_GEN_TWO_PCT)} on that customer’s later orders. Standard card processing (${pct(CARD_PROCESSING_PCT)} + ${usd(CARD_PROCESSING_FLAT)}) applies. Customers pay a ${pct(CONVENIENCE_FEE_PCT)} convenience fee.`,
+    a: `No upfront cost and no monthly fees. 0% on orders from your own website and links. On marketplace orders Disco sends you: ${pct(DEFAULT_LEAD_GEN_ONE_PCT)} on a new customer’s first order at your location, ${pct(DEFAULT_LEAD_GEN_TWO_PCT)} on that customer’s later orders. Standard card processing (${pct(CARD_PROCESSING_PCT)} + ${usd(CARD_PROCESSING_FLAT)}) applies. Customers pay a ${pct(CONVENIENCE_FEE_PCT)} convenience fee.`,
     link: { href: '/merchant-order-form', label: 'See the full Merchant Order Form' },
   },
-  { q: 'Do you handle delivery?', a: 'Delivery is up to you. You can use your own couriers or our best-in-class third-party delivery service.' },
+  { q: 'Do you handle delivery?', a: 'Delivery is up to you. Use your own drivers or tap into our catering-specific delivery integrations.' },
   { q: 'How and when do I get paid?', a: 'We send weekly payouts through our payment processor.' },
   { q: 'Can I control my lead times and minimums?', a: 'Yes. You set your own advance notice, order minimums and menus, and can edit orders after they’re placed.' },
 ]

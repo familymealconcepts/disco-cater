@@ -1,21 +1,20 @@
-import { DM_Sans } from 'next/font/google'
+import { SITE, LOGO_GRADIENT } from '../../components/site/theme'
 
-// Shared look for /for-restaurants, /contact, /about and /accessibility: Disco Cater's
-// own font and brand colors (the For Restaurants design's layout, not its Jost/#586CE1).
-export const dmSans = DM_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], display: 'swap' })
-
+// Shared look for /for-restaurants, /contact, /about and /accessibility. Since the
+// Dec 2026 site redesign these take the site palette (app/components/site/theme.ts)
+// and the site font, which the customer layout applies; the gradient is the logo's.
 export const BRAND = {
-  dark: '#1A1028',
-  blue: '#6B6EF9',
+  dark: SITE.ink,
+  blue: SITE.accent,
   magenta: '#C044C8',
   pink: '#F0468A',
-  button: '#5B6FE8',
-  buttonHover: '#4A5CD6',
-  gradient: 'linear-gradient(90deg,#6B6EF9 0%,#C044C8 50%,#F0468A 100%)',
-  body: '#3D3548',
-  muted: '#5E5668',
-  line: '#ECE8F0',
-  soft: '#F7F5FA',
+  button: SITE.accent,
+  buttonHover: SITE.accentHover,
+  gradient: LOGO_GRADIENT,
+  body: SITE.text2,
+  muted: SITE.text3,
+  line: SITE.line,
+  soft: SITE.soft,
 }
 
 /** The restaurant portal's sign-in page. */

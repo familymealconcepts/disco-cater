@@ -2310,7 +2310,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
             Powered by Disco Cater
           </div>
         </>
-      ) : <GlobalHeader className="header-scroll-mobile" />)}
+      ) : <GlobalHeader className="header-scroll-mobile" compact />)}
 
       {/* Everything below the header is the page's main content — the skip link's target. */}
       <main id="main-content">

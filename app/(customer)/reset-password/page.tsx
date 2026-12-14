@@ -2,11 +2,11 @@
 
 import { useState, useEffect, type CSSProperties } from 'react'
 import Link from 'next/link'
+import GlobalHeader from '../../components/GlobalHeader'
 
 const F = "'DM Sans', sans-serif"
 const DARK = '#1A1028'
 const BLUE = '#586CE1'
-const GRAD = 'linear-gradient(90deg,#6466E8 0%,#C044C8 50%,#F0468A 100%)'
 
 export default function ResetPasswordPage() {
   const [email, setEmail] = useState('')
@@ -80,15 +80,7 @@ export default function ResetPasswordPage() {
 
   return (
     <div style={{ minHeight: '100vh', fontFamily: F, background: 'linear-gradient(180deg,rgba(107,110,249,0.05) 0%,rgba(240,70,138,0.02) 100%),#fff', display: 'flex', flexDirection: 'column' }}>
-      {/* Header — logo only, no nav. */}
-      <header style={{ display: 'flex', alignItems: 'center', padding: '9px 18px', borderBottom: '1px solid #f0f0f0', background: 'linear-gradient(180deg,rgba(107,110,249,0.07) 0%,rgba(240,70,138,0.03) 100%),#fff' }}>
-        <Link href="/" style={{ textDecoration: 'none' }}>
-          <span style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.3px' }}>
-            <span style={{ background: GRAD, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>disco</span>
-            <span style={{ color: '#727272' }}> cater</span>
-          </span>
-        </Link>
-      </header>
+      <GlobalHeader />
 
       <div style={{ flex: 1, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '48px 16px' }}>
         <div style={{ width: '100%', maxWidth: 420, background: '#fff', border: '1px solid #f0f0f0', borderRadius: 16, padding: '28px 26px', boxShadow: '0 8px 30px rgba(26,16,40,0.06)' }}>

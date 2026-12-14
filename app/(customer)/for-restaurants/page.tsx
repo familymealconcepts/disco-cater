@@ -1,9 +1,12 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
-import { dmSans, BRAND, MARKETING_CSS, PARTNER_LOGIN_HREF } from '../_marketing/brand'
-import MarketingFooter, { Wordmark } from '../_marketing/MarketingFooter'
-import { HERO_IMAGE, FAQ_IMAGE, WHY, RESTAURANT_TILES, TOOLS, STEPS, FAQS } from './content'
+import { BRAND, MARKETING_CSS, PARTNER_LOGIN_HREF } from '../_marketing/brand'
+import MarketingFooter from '../_marketing/MarketingFooter'
+import GlobalHeader from '../../components/GlobalHeader'
+import { FAQ_IMAGE, WHY, RESTAURANT_TILES, VALUE_PROPS, STEPS, FAQS } from './content'
+// The hero is the homepage's hand-picked-partners photo, read from the same setting so the two stay one image (Peter, Dec 11).
+import { PARTNERS_BACKGROUND } from '../_home/content'
 
 export const metadata: Metadata = {
   title: 'For Restaurants — Disco Cater',
@@ -16,12 +19,18 @@ const CONTACT_HREF = '/contact?source=for-restaurants'
 const PAGE_CSS = `
 .fr-nav a:hover { color: ${BRAND.button}; }
 .fr-hero-inner { min-height: 560px; }
+/* "Existing partner log in", much bolder (Peter, Dec 11): a solid pill, not a hairline outline. */
+.fr-login { border: 2px solid ${BRAND.dark}; background: ${BRAND.dark}; color: #fff !important; font-weight: 800; font-size: 17px; }
+.fr-login:hover { background: #000; border-color: #000; }
+.fr-login-on-dark { border-color: #fff; background: #fff; color: ${BRAND.dark} !important; }
+.fr-login-on-dark:hover { background: rgba(255,255,255,0.88); border-color: rgba(255,255,255,0.88); }
 .fr-why { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
 .fr-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px 20px; width: 100%; }
 .fr-tile { flex: 0 0 calc((100% - 120px) / 7); min-width: 0; }
 .fr-tile-img { transition: transform .5s ease; }
 .fr-tile:hover .fr-tile-img { transform: scale(1.04); }
-.fr-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 44px 40px; }
+.fr-props { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 0; }
+.fr-prop { border-top: 1px solid rgba(255,255,255,0.35); }
 .fr-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .fr-step { padding: 24px 32px 0 0; display: flex; flex-direction: column; gap: 8px; }
 .fr-faq summary { list-style: none; cursor: pointer; }
@@ -42,7 +51,9 @@ const PAGE_CSS = `
   .fr-big { font-size: 40px; }
   .fr-tiles { gap: 18px 14px; }
   .fr-tile { flex-basis: calc((100% - 14px) / 2); }
-  .fr-tools { grid-template-columns: 1fr; gap: 28px; }
+  .fr-props { grid-template-columns: 1fr; gap: 0; }
+  .fr-prop { border-top: 0; border-bottom-color: rgba(255,255,255,0.2) !important; }
+  .fr-prop:first-child { border-top: 1px solid rgba(255,255,255,0.35); }
   .fr-steps { grid-template-columns: 1fr; }
   .fr-step { padding: 18px 0; flex-direction: row; gap: 16px; border-bottom: 1px solid ${BRAND.line}; }
   .fr-dark { border-radius: 20px 20px 0 0 !important; }
@@ -57,28 +68,14 @@ function Arrow() {
 
 export default function ForRestaurantsPage() {
   return (
-    <div className={`mk ${dmSans.className}`}>
+    <div className="mk">
       <style dangerouslySetInnerHTML={{ __html: MARKETING_CSS + PAGE_CSS }} />
 
-      <header style={{ borderBottom: `1px solid ${BRAND.line}` }}>
-        <div className="mk-wrap" style={{ paddingTop: 16, paddingBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-          <Link href="/" aria-label="Disco Cater home" style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 10px', lineHeight: 1 }}>
-            <Wordmark size={28} />
-            <span className="fr-tagline-sub" style={{ fontSize: 13, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: BRAND.muted }}>for restaurants</span>
-          </Link>
-          <nav aria-label="Page sections" className="fr-nav" style={{ display: 'flex', gap: 36, fontSize: 15, fontWeight: 600 }}>
-            <a href="#why">Why Disco</a><a href="#tools">Tools</a><a href="#how">How it works</a><a href="#faq">FAQ</a>
-          </nav>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Link href={PARTNER_LOGIN_HREF} style={{ fontSize: 14, fontWeight: 700, padding: '10px 18px', border: `1px solid ${BRAND.dark}`, borderRadius: 999, whiteSpace: 'nowrap' }}>Partner log in</Link>
-            <Link href={CONTACT_HREF} className="mk-btn fr-head-cta" style={{ height: 'auto', fontSize: 14, padding: '11px 18px' }}>Get in touch</Link>
-          </div>
-        </div>
-      </header>
+      <GlobalHeader />
 
-      <main>
+      <main id="main-content">
         <section aria-labelledby="fr-title" style={{ position: 'relative', overflow: 'hidden', background: BRAND.dark, color: '#fff' }}>
-          <Image src={HERO_IMAGE.src} alt={HERO_IMAGE.alt} fill priority sizes="100vw" style={{ objectFit: 'cover', objectPosition: '60% 55%' }} />
+          <Image src={PARTNERS_BACKGROUND.src} alt="" fill priority sizes="100vw" style={{ objectFit: 'cover', objectPosition: PARTNERS_BACKGROUND.position }} />
           <span aria-hidden="true" className="fr-hero-overlay" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(26,16,40,0.88) 0%, rgba(26,16,40,0.7) 50%, rgba(26,16,40,0.3) 100%)' }} />
           <div className="mk-wrap fr-hero-inner" style={{ position: 'relative', paddingTop: 40, paddingBottom: 40, display: 'flex', alignItems: 'center' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 633 }}>
@@ -87,7 +84,7 @@ export default function ForRestaurantsPage() {
               <p className="fr-hero-sub" style={{ margin: 0, fontSize: 19, color: 'rgba(255,255,255,0.92)', maxWidth: '46ch' }}>Predictable, recurring, high-margin catering orders from offices and hosts, on your terms.</p>
               <div className="fr-hero-btns" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>
                 <Link href={CONTACT_HREF} className="mk-btn">Get in touch<Arrow /></Link>
-                <Link href={PARTNER_LOGIN_HREF} className="mk-btn-outline" style={{ color: '#fff' }}>Existing partner log in</Link>
+                <Link href={PARTNER_LOGIN_HREF} className="mk-btn-outline fr-login fr-login-on-dark">Existing partner log in<Arrow /></Link>
               </div>
             </div>
           </div>
@@ -133,19 +130,21 @@ export default function ForRestaurantsPage() {
         <section id="tools" aria-labelledby="fr-tools-h" className="mk-on-dark fr-dark" style={{ background: BRAND.dark, color: '#fff', borderRadius: '32px 32px 0 0' }}>
           <div className="mk-wrap fr-section" style={{ paddingTop: 96, paddingBottom: 96, display: 'flex', flexDirection: 'column', gap: 48 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 760 }}>
-              <p className="mk-eyebrow">Your partner dashboard</p>
+              <p className="mk-eyebrow">Why restaurants choose Disco</p>
               <h2 id="fr-tools-h" className="mk-h2">Every order, on your terms.</h2>
-              <p style={{ margin: 0, fontSize: 18, color: 'rgba(255,255,255,0.82)', maxWidth: '44ch' }}>One place to run catering: menus, orders, promos and customers.</p>
             </div>
-            <ul className="fr-tools" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-              {TOOLS.map(t => (
-                <li key={t.title} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={BRAND.blue} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={t.icon} /></svg>
-                  <h3 style={{ margin: '4px 0 0', fontSize: 19, fontWeight: 700 }}>{t.title}</h3>
-                  <p style={{ margin: 0, fontSize: 15, color: 'rgba(255,255,255,0.8)', maxWidth: '38ch' }}>{t.body}</p>
+            {/* Numbered like "How joining works" below: number, title, body under a hairline rule. */}
+            <ol className="fr-props" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+              {VALUE_PROPS.map(v => (
+                <li key={v.n} className="fr-step fr-prop">
+                  <span aria-hidden="true" style={{ fontSize: 15, fontWeight: 700, color: BRAND.blue, flex: '0 0 20px' }}>{v.n}</span>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <h3 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>{v.title}</h3>
+                    <span style={{ fontSize: 16, color: 'rgba(255,255,255,0.8)', maxWidth: '34ch' }}>{v.body}</span>
+                  </span>
                 </li>
               ))}
-            </ul>
+            </ol>
           </div>
         </section>
 
@@ -204,7 +203,7 @@ export default function ForRestaurantsPage() {
             <p style={{ margin: 0, fontSize: 19, color: BRAND.body, maxWidth: '46ch' }}>Join the restaurants already catering with Disco.</p>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 8 }}>
               <Link href={CONTACT_HREF} className="mk-btn">Get in touch<Arrow /></Link>
-              <Link href={PARTNER_LOGIN_HREF} className="mk-btn-outline">Existing partner log in</Link>
+              <Link href={PARTNER_LOGIN_HREF} className="mk-btn-outline fr-login">Existing partner log in<Arrow /></Link>
             </div>
           </div>
         </section>

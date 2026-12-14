@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import GlobalHeader from '../../components/GlobalHeader'
+import SiteFooter from '../../components/SiteFooter'
 
-const GRADIENT = 'linear-gradient(90deg, #6466E8 0%, #C044C8 50%, #F0468A 100%)'
 
 export const metadata = {
   title: 'Third-Party Delivery — Disco Cater',
@@ -92,15 +92,7 @@ export default function ThirdPartyDeliveryPage() {
         </div>
       </main>
 
-      {/* ── Footer ─────────────────────────────────────────────────── */}
-      <footer style={{ borderTop: '1px solid #f0f0f0', padding: '20px 24px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 12, color: '#727272', fontFamily: "'DM Sans', sans-serif" }}>
-          <span style={{ background: GRADIENT, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text', fontWeight: 700 }}>disco</span>
-          <span style={{ color: '#727272' }}> cater</span>
-          {' · '}
-          <a href="mailto:concierge@discocater.com" style={{ color: '#727272', textDecoration: 'none' }}>Contact</a>
-        </span>
-      </footer>
+      <SiteFooter />
     </>
   )
 }

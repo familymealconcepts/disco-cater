@@ -50,6 +50,20 @@ const CSS = `
   .consent-actions { flex: 1 1 100%; }
   .consent-btn { flex: 1 1 0; }
 }
+/* Narrow phones: a shorter banner, so it stays clear of the homepage's Find catering search. */
+@media (max-width: 420px) {
+  .consent-bar { padding: 10px 12px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .consent-bar.above-order-bar { padding-bottom: 10px; }
+  .consent-inner { gap: 8px 10px; }
+  .consent-text { font-size: 13px; line-height: 1.4; }
+  .consent-btn { padding: 8px 14px; }
+}
+/* Small, short phones (320x568): the search is the last thing on screen, so the banner
+   docks at the top instead of covering it. */
+@media (max-width: 420px) and (max-height: 640px) {
+  .consent-bar, .consent-bar.above-order-bar { top: 0; bottom: auto !important; z-index: 250; box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+    padding-top: calc(10px + env(safe-area-inset-top, 0px)); padding-bottom: 10px; }
+}
 `
 
 export default function ConsentBanner() {

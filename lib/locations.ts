@@ -26,6 +26,14 @@ export interface LocationItem {
   state: string
   /** disco_restaurant_cache.slug → /restaurants/[slug]; null when no cache row exists. */
   slug: string | null
+  /** The address split for the card (Dec 11 design): street, then "City, ST ZIP". Display only. */
+  street: string
+  cityLine: string
+  /** For search and "Find nearest". */
+  city: string
+  zip: string
+  lat: number | null
+  lng: number | null
 }
 
 export interface LocationLink {
@@ -37,7 +45,38 @@ export interface LocationLink {
    * when neither applies, so the page falls back to the generic Disco gradient.
    */
   gradient: string | null
+  /** Brand logo, cuisine and hero photo for the top of the page: the first location that has each. */
+  logo: string | null
+  cuisine: string | null
+  heroImage: string | null
   locations: LocationItem[]
+}
+
+interface CacheExtras { restaurant_reference: string; slug: string | null; icon_url: string | null; image_url: string | null; cuisine: string | null; lat: number | string | null; lng: number | string | null; city: string | null; zipcode: string | null }
+
+const num = (v: number | string | null | undefined): number | null => { const n = typeof v === 'string' ? parseFloat(v) : v; return typeof n === 'number' && Number.isFinite(n) ? n : null }
+
+/** Splits a cleaned display address into the card's two lines: the street, then "City, ST ZIP". */
+export function splitAddress(display: string, city?: string | null): { street: string; cityLine: string } {
+  const fields = display.split(',').map(f => f.trim()).filter(Boolean)
+  const c = (city || '').trim().toLowerCase()
+  let at = c ? fields.map(f => f.toLowerCase()).lastIndexOf(c) : -1
+  // No city to anchor on: the tail is the last field when it reads like "NC 27520" (plus the field before it).
+  if (at <= 0 && fields.length >= 3 && /^[A-Za-z .]+\s+\d{5}(-\d{4})?$/.test(fields[fields.length - 1])) at = fields.length - 2
+  if (at <= 0) return { street: display, cityLine: '' }
+  return { street: fields.slice(0, at).join(', '), cityLine: fields.slice(at).join(', ') }
+}
+
+/** Brand-level extras (logo, cuisine, photo) from the first location that has each, and per-location extras by ref. */
+function extrasFrom(rows: CacheExtras[], order: string[]) {
+  const byRef = new Map(rows.map(r => [r.restaurant_reference, r]))
+  const ordered = order.map(r => byRef.get(r)).filter(Boolean) as CacheExtras[]
+  return {
+    byRef,
+    logo: ordered.find(r => r.icon_url)?.icon_url || null,
+    cuisine: ordered.find(r => (r.cuisine || '').trim())?.cuisine?.trim() || null,
+    photo: ordered.find(r => r.image_url)?.image_url || null,
+  }
 }
 
 interface FmGroupRestaurant {
@@ -185,7 +224,8 @@ export const getLocationLink = cache(async (slug: string): Promise<LocationLink 
     // fall into the .catch below and render the link as "no longer active".
     const rows = (await withDiscoTables(() => sql`
       SELECT c.restaurant_reference, c.name, c.slug, c.address, c.location, c.state,
-             c.address_line1, c.address_line2, c.city, c.zipcode
+             c.address_line1, c.address_line2, c.city, c.zipcode,
+             c.icon_url, c.image_url, c.cuisine, c.lat, c.lng
       FROM disco_restaurant_cache c
       JOIN disco_restaurant_overrides o ON o.restaurant_reference = c.restaurant_reference
       WHERE c.restaurant_reference = ANY(${nativeLink.memberRefs})
@@ -214,8 +254,10 @@ export const getLocationLink = cache(async (slug: string): Promise<LocationLink 
         -- over a network blip would be a worse failure than the one being fixed.
         AND o.stripe_charges_enabled IS NOT FALSE
     `, runMigrations).catch(() => [])) as { restaurant_reference: string; name: string; slug: string | null; address: string | null; location: string | null; state: string | null;
-           address_line1: string | null; address_line2: string | null; city: string | null; zipcode: string | null }[]
+           address_line1: string | null; address_line2: string | null; city: string | null; zipcode: string | null
+           icon_url: string | null; image_url: string | null; cuisine: string | null; lat: number | string | null; lng: number | string | null }[]
     if (!rows.length) return null
+    const extras = extrasFrom(rows, nativeLink.memberRefs)
     const locations: LocationItem[] = rows.map(r => ({
       restaurantReference: r.restaurant_reference,
       businessName: r.name || 'Restaurant',
@@ -233,10 +275,15 @@ export const getLocationLink = cache(async (slug: string): Promise<LocationLink 
       // the real state still sits in its own field (", NY 11375,").
       state: stateFullName(r.state) || stateFromAddress(r.location) || stateFromAddress(r.address) || '',
       slug: r.slug || null,
+      ...splitAddress(restaurantDisplayAddress(r) || '', r.city),
+      city: (r.city || '').trim(),
+      zip: (r.zipcode || '').trim() || ((restaurantDisplayAddress(r) || '').match(/\b\d{5}(?:-\d{4})?\b/) || [''])[0],
+      lat: num(r.lat), lng: num(r.lng),
     }))
     const banner = await resolveLinkBanner(slug)
     const gradient = banner.image ? null : await resolveGradient(slug, nativeLink.memberRefs[0] || null)
-    return { title: nativeLink.title || titleFromSlug(slug), image: banner.image, gradient, locations }
+    return { title: nativeLink.title || titleFromSlug(slug), image: banner.image, gradient,
+      logo: extras.logo, cuisine: extras.cuisine, heroImage: banner.image || extras.photo, locations }
   }
 
   let res: Response
@@ -273,8 +320,9 @@ export const getLocationLink = cache(async (slug: string): Promise<LocationLink 
   // again — if a restaurant's real slug ever changes, both pages see it at once.
   const refs = flat.map(r => r.reference).filter(Boolean) as string[]
   const cacheRows = (refs.length
-    ? await sql`SELECT restaurant_reference, slug FROM disco_restaurant_cache WHERE restaurant_reference = ANY(${refs})`.catch(() => [])
-    : []) as { restaurant_reference: string; slug: string | null }[]
+    ? await sql`SELECT restaurant_reference, slug, icon_url, image_url, cuisine, lat, lng, city, zipcode FROM disco_restaurant_cache WHERE restaurant_reference = ANY(${refs})`.catch(() => [])
+    : []) as CacheExtras[]
+  const extras = extrasFrom(cacheRows, refs)
   const slugByRef = new Map(cacheRows.map(r => [r.restaurant_reference, r.slug]))
 
   const locations: LocationItem[] = flat.map(r => {
@@ -285,6 +333,10 @@ export const getLocationLink = cache(async (slug: string): Promise<LocationLink 
       address: formatAddress(r.address),
       state: r._state || r.address?.state || '',
       slug: (ref && slugByRef.get(ref)) || null,
+      ...splitAddress(formatAddress(r.address), r.address?.city),
+      city: (r.address?.city || '').trim(),
+      zip: (r.address?.zipcode || extras.byRef.get(ref)?.zipcode || '').trim(),
+      lat: num(extras.byRef.get(ref)?.lat), lng: num(extras.byRef.get(ref)?.lng),
     }
   })
 
@@ -305,6 +357,9 @@ export const getLocationLink = cache(async (slug: string): Promise<LocationLink 
     title,
     image,
     gradient,
+    logo: extras.logo,
+    cuisine: extras.cuisine,
+    heroImage: image || extras.photo,
     locations,
   }
 })

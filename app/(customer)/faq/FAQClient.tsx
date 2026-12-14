@@ -7,6 +7,7 @@ import { useState } from 'react'
 const GRADIENT = 'linear-gradient(90deg, #6466E8 0%, #C044C8 50%, #F0468A 100%)'
 
 import { sections, type FAQItem } from './faq-data'
+import SiteFooter from '../../components/SiteFooter'
 
 function AccordionItem({ item }: { item: FAQItem }) {
   const [open, setOpen] = useState(false)
@@ -116,13 +117,7 @@ export default function FAQClient() {
         </div>
       </main>
 
-      {/* ── Footer ─────────────────────────────────────────────────── */}
-      <footer style={{ borderTop: '1px solid #f0f0f0', padding: '20px 24px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 12, color: '#727272', fontFamily: "'DM Sans', sans-serif" }}>
-          <a href="mailto:concierge@discocater.com" style={{ color: '#727272', textDecoration: 'none' }}>Contact</a>
-          {' · '}© {new Date().getFullYear()} Disco Cater
-        </span>
-      </footer>
+      <SiteFooter />
     </>
   )
 

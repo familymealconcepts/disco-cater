@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import GlobalHeader from '../../components/GlobalHeader'
 import MarketingFooter from './MarketingFooter'
-import { dmSans, BRAND, MARKETING_CSS } from './brand'
+import { BRAND, MARKETING_CSS } from './brand'
 
 const SIMPLE_CSS = `
 .mk-simple { max-width: 720px; margin: 0 auto; padding: 64px 24px 88px; }
@@ -13,10 +13,10 @@ const SIMPLE_CSS = `
 /** /contact, /about and /accessibility: the site header, one column, the For Restaurants footer. */
 export default function SimplePage({ eyebrow, title, children }: { eyebrow: string; title: string; children: ReactNode }) {
   return (
-    <div className={`mk ${dmSans.className}`}>
+    <div className="mk">
       <style dangerouslySetInnerHTML={{ __html: MARKETING_CSS + SIMPLE_CSS }} />
       <GlobalHeader />
-      <main className="mk-simple">
+      <main id="main-content" className="mk-simple">
         <p className="mk-eyebrow">{eyebrow}</p>
         <h1>{title}</h1>
         {children}

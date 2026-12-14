@@ -1,7 +1,7 @@
 'use client'
 import { useRef, useState } from 'react'
 import { HONEYPOT_FIELD, NEWSLETTER_GA_EVENT } from '../../../lib/contact/form'
-import { BRAND } from './brand'
+import { SITE } from '../../components/site/theme'
 
 // Footer "Stay in the loop": sends the address to the same place as the contact form
 // (Slack #website-leads + concierge@), labeled "Newsletter signup".
@@ -36,12 +36,12 @@ export default function NewsletterSignup() {
         <label htmlFor="mk-news-email" className="mk-sr">Email address</label>
         <input id="mk-news-email" type="email" required autoComplete="email" placeholder="Email address" value={email}
           onChange={e => setEmail(e.target.value)} aria-invalid={state === 'error'} aria-describedby={state === 'error' ? 'mk-news-err' : undefined}
-          style={{ flex: '1 1 180px', minWidth: 0, height: 46, padding: '0 18px', border: '1px solid #CFC8D6', borderRadius: 999, font: 'inherit', fontSize: 15, color: BRAND.dark, background: '#fff' }} />
+          style={{ flex: '1 1 180px', minWidth: 0, height: 46, padding: '0 18px', border: `1px solid ${SITE.line3}`, borderRadius: 999, font: 'inherit', fontSize: 15, color: SITE.ink, background: '#fff' }} />
         <div aria-hidden="true" style={{ position: 'absolute', left: -10000, width: 1, height: 1, overflow: 'hidden' }}>
           <label htmlFor="mk-news-hp">Leave this empty</label>
           <input id="mk-news-hp" tabIndex={-1} autoComplete="off" value={hp} onChange={e => setHp(e.target.value)} />
         </div>
-        <button type="submit" className="mk-btn" disabled={state === 'sending'} style={{ height: 46, padding: '0 22px', fontSize: 15 }}>
+        <button type="submit" className="ds-btn" disabled={state === 'sending'} style={{ height: 46, padding: '0 22px', fontSize: 15 }}>
           {state === 'sending' ? 'Signing up…' : 'Sign up'}
         </button>
       </div>

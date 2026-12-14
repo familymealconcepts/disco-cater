@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import GlobalHeader from '../../components/GlobalHeader'
+import SiteFooter from '../../components/SiteFooter'
 
 // Shared chrome + typography for the legal pages (Terms, Privacy). Server
 // component — GlobalHeader is the only client piece. Typography is driven by a
@@ -40,19 +41,7 @@ export default function LegalShell({ title, updated, children }: { title: string
         <p className="updated">{updated}</p>
         {children}
       </main>
-      <footer className="legal-footer">
-        <a href="/for-restaurants">For Restaurants</a>
-        <span>·</span>
-        <a href="/privacy">Privacy Policy</a>
-        <span>·</span>
-        <a href="/privacy-choices">Your Privacy Choices</a>
-        <span>·</span>
-        <a href="/terms">Terms</a>
-        <span>·</span>
-        <a href="mailto:concierge@discocater.com">Contact</a>
-        <span>·</span>
-        <span className="copy">© 2026 Disco Cater</span>
-      </footer>
+      <SiteFooter />
     </>
   )
 }

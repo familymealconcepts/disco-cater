@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { getMarketplaceRestaurants } from '../../../lib/marketplace-restaurants'
+import GlobalHeader from '../../components/GlobalHeader'
+import SiteFooter from '../../components/SiteFooter'
 
 export const metadata = {
   title: 'All Restaurants — Disco Cater',
@@ -61,10 +63,9 @@ export default async function RestaurantsPage() {
 
   return (
     <>
-      {/* ── Minimal header ─────────────────────────────────────── */}
-      
+      <GlobalHeader />
 
-      <main style={{ maxWidth: 860, margin: '0 auto', padding: '40px 24px 80px', fontFamily: 'sans-serif' }}>
+      <main id="main-content" style={{ maxWidth: 860, margin: '0 auto', padding: '40px 24px 80px', fontFamily: 'sans-serif' }}>
 
         {/* ── Page title — server-rendered, fully crawlable ───── */}
         <h1 style={{ fontSize: 24, fontWeight: 700, color: '#1A1028', marginBottom: 8 }}>
@@ -148,13 +149,7 @@ export default async function RestaurantsPage() {
         </div>
       </main>
 
-      {/* ── Footer ─────────────────────────────────────────────── */}
-      <footer style={{ borderTop: '1px solid #f0f0f0', padding: '20px 24px', textAlign: 'center' }}>
-        <span style={{ fontSize: 12, color: '#727272', fontFamily: 'sans-serif' }}>
-          <a href="mailto:concierge@discocater.com" style={{ color: '#727272', textDecoration: 'none' }}>Contact</a>
-          {' · '}© {new Date().getFullYear()} Disco Cater
-        </span>
-      </footer>
+      <SiteFooter />
     </>
   )
 }
