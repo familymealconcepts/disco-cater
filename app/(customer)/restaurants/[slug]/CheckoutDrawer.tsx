@@ -232,6 +232,9 @@ export default function CheckoutDrawer({
   const [stripeKey, setStripeKey] = useState('')
   const [savedCard, setSavedCard] = useState<any>(null)
   const [useNewCard, setUseNewCard] = useState(false)
+  // "Save this card for next time" — unticked by default (Peter, 2026-12-14). Offered only for a new
+  // card on a Disco-native diner checkout; see offerSaveCard below.
+  const [saveCard, setSaveCard] = useState(false)
   // Bumped to force a destroy+remount of the Stripe Elements. After a declined
   // card in direct-entry payment, returning to the payment step would otherwise
   // leave the fields detached/unusable (the elements survive the placing step by
@@ -545,6 +548,9 @@ export default function CheckoutDrawer({
   // tell the two apart without another round trip.
   const isNativePreview = (fmTotals as { native?: boolean } | null)?.native === true
   const exemptAppliedClientSide = taxExemptApplied && !isNativePreview
+  // The save option exists only where a saved card can be used again: Disco's own card store, which only
+  // Disco-native checkout charges. Never on Direct Entry (the browser is the restaurant's, not the diner's).
+  const offerSaveCard = isNativePreview && !isDirectEntry
   const displayTax = taxExemptApplied ? (isNativePreview ? (fm?.tax ?? null) : 0) : (fm?.tax ?? null)
   const displayTips = fm?.tips ?? tipAmt
   const displaySvc = fm?.serviceCharge ?? svcAmt        // per-menu service charge
@@ -1117,6 +1123,9 @@ export default function CheckoutDrawer({
             // PaymentIntent with the vault card's Stripe customer so the browser
             // can confirm with that saved PaymentMethod. Ignored by the FM path.
             ...(usingSavedCard ? { useSavedCard: true } : {}),
+            // "Save this card for next time", ticked, on a new card: the PaymentIntent is created to keep
+            // the card on the diner's Stripe customer once the payment succeeds. Changes nothing else.
+            ...(offerSaveCard && saveCard && !usingSavedCard ? { saveCard: true } : {}),
             // FM has no order-level headcount field, so send it alongside (not in
             // the FM DTO) for the Neon mirror to persist on disco_orders.persons.
             ...(headcount != null ? { headcount } : {}),
@@ -1202,6 +1211,16 @@ export default function CheckoutDrawer({
             setStep('payment'); return
           }
           trackCheckoutCompleted(placedOrderNumber ?? finalRef, placeData)
+          // Record the card the diner asked to save. The server reads everything back from Stripe and
+          // checks it; keepalive lets it finish while the page moves to the confirmation. A failure here
+          // never touches the order, which is already paid.
+          if (offerSaveCard && saveCard && !usingSavedCard) {
+            fetch('/api/order/save-card', {
+              method: 'POST', keepalive: true, credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ orderReference: finalRef }),
+            }).catch(() => {})
+          }
           router.push(`/order-confirmation/${finalRef}`)
           return
         }
@@ -1704,11 +1723,23 @@ export default function CheckoutDrawer({
               </>
             ) : <div style={{ fontSize: 13, color: '#727272', padding: '8px 0' }}>Loading secure payment form…</div>
 
+            const saveCardOption = offerSaveCard && stripeKey ? (
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 14, cursor: 'pointer' }}>
+                <input type="checkbox" checked={saveCard} onChange={e => setSaveCard(e.target.checked)}
+                  style={{ accentColor: BLUE, width: 16, height: 16, margin: '2px 0 0', flexShrink: 0 }} />
+                <span>
+                  <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: DARK }}>Save this card for next time</span>
+                  <span style={{ display: 'block', fontSize: 12, color: '#727272', marginTop: 2 }}>Stored securely by Stripe. Remove it anytime in Account › Payment.</span>
+                </span>
+              </label>
+            ) : null
+
             if (!savedCard) {
               return (
                 <div style={{ background: '#fff', border: '1.5px solid #e8e8e8', borderRadius: 12, padding: '14px 18px', marginBottom: 16 }}>
                   <div style={{ fontSize: 11, color: '#727272', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 12 }}>Payment Method</div>
                   {cardFields}
+                  {saveCardOption}
                 </div>
               )
             }
@@ -1742,7 +1773,7 @@ export default function CheckoutDrawer({
                   <span style={{ fontSize: 14, fontWeight: 600, color: DARK }}>Use a different card</span>
                 </label>
 
-                {useNewCard && <div style={{ marginTop: 4 }}>{cardFields}</div>}
+                {useNewCard && <div style={{ marginTop: 4 }}>{cardFields}{saveCardOption}</div>}
               </div>
             )
           })()}

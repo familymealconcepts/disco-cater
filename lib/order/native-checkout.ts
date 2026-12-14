@@ -1263,7 +1263,7 @@ function nativeChargeDescription(
 export async function placeAndPayNativeOrder(
   input: NativePlaceInput,
   stripe: Stripe,
-  opts?: { customerId?: string; onBehalfOf?: boolean },
+  opts?: { customerId?: string; onBehalfOf?: boolean; saveCard?: boolean },
 ): Promise<NativePlaceAndPayResult> {
   // Resolved and asserted BEFORE placeNativeOrder writes anything: throwing
   // after placement would leave an orphaned RESERVED order for an order that
@@ -1285,8 +1285,12 @@ export async function placeAndPayNativeOrder(
     customerId,
     receiptEmail: input.customerEmail || undefined,
     onBehalfOf: opts?.onBehalfOf ?? true, // production: restaurant is merchant-of-record
-    metadata: { orderReference: placed.orderReference, orderNumber: String(placed.orderNumber), kind: 'native_order' },
+    metadata: { orderReference: placed.orderReference, orderNumber: String(placed.orderNumber), kind: 'native_order', ...(opts?.saveCard && customerId ? { saveCard: '1' } : {}) },
     description: nativeChargeDescription(placed, input),
+    // "Save this card for next time": Stripe keeps the card on the diner's customer once this payment
+    // succeeds; /api/order/save-card then records it in Disco's card store. Amount, routing and
+    // confirmation are unchanged.
+    ...(opts?.saveCard && customerId ? { setupFutureUsage: 'off_session' as const } : {}),
   })
   // Link the PaymentIntent → order so the webhook can find and complete it.
   await sql`

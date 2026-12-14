@@ -48,7 +48,9 @@ export interface NativeCheckoutParams {
   taxExemptId?: string | null
   taxExemptState?: string | null
   stripe: Stripe
-  savedOpts?: { customerId?: string }
+  /** customerId: the Stripe customer to charge under (a saved card's own). saveCard: the diner ticked
+   *  "Save this card for next time" (setup_future_usage on the PaymentIntent; see placeAndPayNativeOrder). */
+  savedOpts?: { customerId?: string; saveCard?: boolean }
   /**
    * Staff placed this on a customer's behalf. Set ONLY by
    * /api/restaurant/orders/place, the direct-entry route; the customer route

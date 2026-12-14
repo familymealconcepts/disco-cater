@@ -426,8 +426,20 @@ async function placeOrder(req: NextRequest, refusal: PlaceRefusal): Promise<Next
       // server-side — never trust client-supplied Stripe ids. The native PI is
       // created with THIS customer so the browser can confirm with the vault
       // PaymentMethod (which is attached to that same customer).
-      let savedOpts: { customerId?: string } | undefined
+      let savedOpts: { customerId?: string; saveCard?: boolean } | undefined
       let savedPaymentMethodId: string | undefined
+      if (body?.saveCard === true && body?.useSavedCard !== true) {
+        // "Save this card for next time" (a new card only). Charge under the Stripe customer the diner's
+        // saved cards already live under, if any, so all their cards share one customer; otherwise
+        // placeAndPayNativeOrder resolves their usual one. The card is recorded in Disco's store by
+        // /api/order/save-card once this payment has succeeded, never before.
+        const existing = (await sql`
+          SELECT stripe_customer_id FROM disco_customer_payment_methods
+          WHERE customer_email = ${session.email} AND stripe_customer_id IS NOT NULL
+          ORDER BY is_default DESC, created_at DESC LIMIT 1
+        `.catch(() => [])) as Array<{ stripe_customer_id: string }>
+        savedOpts = { ...(existing[0]?.stripe_customer_id ? { customerId: existing[0].stripe_customer_id } : {}), saveCard: true }
+      }
       if (body?.useSavedCard === true) {
         const cardRows = (await sql`
           SELECT stripe_customer_id, stripe_payment_method_id

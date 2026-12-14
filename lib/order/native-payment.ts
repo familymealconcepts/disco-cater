@@ -109,6 +109,12 @@ export interface NativePaymentParams {
   onBehalfOf?: boolean       // restaurant as merchant-of-record (production); omit for the test account
   confirm?: boolean          // confirm immediately server-side (recurring/off-session); omit for client confirm
   offSession?: boolean       // customer not present (recurring auto-charge)
+  /**
+   * The diner ticked "Save this card for next time". Stripe attaches the card to customerId when the
+   * payment succeeds. 'off_session' because saved cards are also what recurring orders charge without
+   * the diner present. Changes nothing about the amount, routing or confirmation of this charge.
+   */
+  setupFutureUsage?: 'off_session'
   metadata?: Record<string, string>
   description?: string
 }
@@ -197,6 +203,7 @@ export async function createNativeOrderPaymentIntent(stripe: Stripe, p: NativePa
     // client-confirm one-time flow, so that path is byte-for-byte unchanged.
     ...(p.confirm ? { confirm: true } : {}),
     ...(p.offSession ? { off_session: true } : {}),
+    ...(p.setupFutureUsage && p.customerId ? { setup_future_usage: p.setupFutureUsage } : {}),
     ...(routeToRestaurant
       ? { transfer_data: { destination: p.connectedAccountId as string, amount: cents(p.transferDollars) } }
       : {}),
