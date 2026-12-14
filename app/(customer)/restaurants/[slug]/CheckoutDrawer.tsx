@@ -442,17 +442,20 @@ export default function CheckoutDrawer({
     // Saved card: prefer the Disco-native vault (Stripe + Neon); fall back to
     // FM's defaultSource so existing FM customers still see their card. Both map
     // to the same shape the UI reads ({ brand/cardBrand, last4/lastFour, … }).
+    // The FamilyMeal card is only usable at a FamilyMeal-backed restaurant, so the
+    // route is told which restaurant this is and offers nothing at a native one
+    // (placement there accepts vault cards only and refused the FM card).
     const hasCard = (d: any) => d && !d.error && (d.brand || d.last4 || d.cardBrand || d.lastFour)
     fetch('/api/order/saved-card-disco')
       .then(r => r.json())
       .then(d => {
         if (hasCard(d)) { setSavedCard(d); return }
-        return fetch('/api/order/saved-card')
+        return fetch(`/api/order/saved-card?restaurantRef=${encodeURIComponent(fmRef)}`)
           .then(r => r.json())
           .then(fm => { if (hasCard(fm)) setSavedCard(fm) })
       })
       .catch(() => {})
-  }, [step])
+  }, [step, fmRef])
 
   // Mount the three Stripe Elements once Stripe.js is ready. Kept entirely
   // separate from the pricing preview — preview loading/errors never touch
