@@ -1724,13 +1724,10 @@ export default function CheckoutDrawer({
             ) : <div style={{ fontSize: 13, color: '#727272', padding: '8px 0' }}>Loading secure payment form…</div>
 
             const saveCardOption = offerSaveCard && stripeKey ? (
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 14, cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14, cursor: 'pointer' }}>
                 <input type="checkbox" checked={saveCard} onChange={e => setSaveCard(e.target.checked)}
-                  style={{ accentColor: BLUE, width: 16, height: 16, margin: '2px 0 0', flexShrink: 0 }} />
-                <span>
-                  <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: DARK }}>Save this card for next time</span>
-                  <span style={{ display: 'block', fontSize: 12, color: '#727272', marginTop: 2 }}>Stored securely by Stripe. Remove it anytime in Account › Payment.</span>
-                </span>
+                  style={{ accentColor: BLUE, width: 16, height: 16, margin: 0, flexShrink: 0 }} />
+                <span style={{ fontSize: 14, fontWeight: 600, color: DARK }}>Save this card for next time</span>
               </label>
             ) : null
 
