@@ -39,7 +39,7 @@ export const FEATURED = [
   {
     name: 'Apollo Bagels',
     loc: 'Bagels • Multiple Locations',
-    href: '/fullmap?search=Apollo%20Bagels',
+    href: '/locations/apollobagels', // all Apollo Bagels locations
     img: 'https://cdn.sanity.io/images/0j4eqnmw/production/d6ed67f9c2e6fa3badc23fb5dbb80390164a6254-2880x2304.jpg?w=800&h=800&fit=crop&auto=format',
     alt: 'Apollo Bagels with cream cheese, scallion cream cheese, whitefish salad and smoked salmon',
   },
