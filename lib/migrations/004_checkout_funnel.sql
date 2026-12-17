@@ -78,3 +78,9 @@ ALTER TABLE disco_checkout_funnel_sessions
   ADD COLUMN IF NOT EXISTS last_refusal_code TEXT,
   ADD COLUMN IF NOT EXISTS last_refusal_at TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS refusal_count INTEGER NOT NULL DEFAULT 0;
+
+-- Added 2026-12-17 (Peter): the menu each session is ordering from, so a refused date can be read
+-- against the right menu's schedule (Almost Home Navesink's cart was on the Dec 24 Holiday menu with
+-- a Dec 19 date). The cart's menu once there is a cart, else the menu the date was picked on; latest
+-- value wins. Forward-only like the columns above.
+ALTER TABLE disco_checkout_funnel_sessions ADD COLUMN IF NOT EXISTS menu_reference TEXT;

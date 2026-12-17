@@ -22,6 +22,7 @@ import { categoryLeadTimeHours, isCategoryLeadSatisfied, categoryLeadNotice } fr
 import { trackEvent } from '../../../../lib/analytics'
 import { getOrCreateFunnelSessionId, postFunnelStage } from '../../../../lib/utils/funnel-session'
 import { formatTime12 } from '../../../../lib/utils/time'
+import { slotProblem, type SlotProblem } from '../../../../lib/scheduling/slot-check'
 import { MoreInfoButton } from '../../../components/MoreInfo'
 import Image from 'next/image'
 import { hideImageOnError, nextImageSource } from '../../../../lib/card-image'
@@ -828,7 +829,10 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
     // loaded the page 47 hours before their slot would keep an Add button that
     // the server has already started refusing.
     const t = setInterval(() => setNowTs(Date.now()), 60_000)
-    return () => clearInterval(t)
+    // Coming back to the tab after a while: re-read the clock at once rather than up to a minute later.
+    const onVisible = () => { if (document.visibilityState === 'visible') setNowTs(Date.now()) }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVisible) }
   }, [])
 
   // The restaurant's own clock. Injected onto every menu's scheduleOption by
@@ -921,6 +925,58 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
     setSelDate(prev.date); setSelTime(prev.time)
     setTempDate(prev.date); setTempTime(prev.time)
   }
+
+  // ── Is the chosen slot still bookable on this menu? (Peter, 2026-12-17) ──
+  // slotProblem's verdict is isDateTimeBookable, the same call Place Order's gate makes, on the
+  // scheduleOption shared.tsx builds with the gate's own builders, so this page and Place Order
+  // cannot disagree. Before this, nothing re-checked the slot between picking it and Place Order:
+  // a diner who picked a date on one menu and switched to a menu that does not serve it, or who
+  // sat on the page while the slot crossed the menu's notice, found out at the payment step.
+  // Three orders were lost that way on Dec 14-16 (Almost Home Navesink x2, Wax Paper Frogtown).
+  // Not exempt for Direct Entry: the server applies the menu's own schedule to staff too.
+  function slotProblemFor(menu: FmMenu | undefined, date: string, time: string, type: 'PICKUP' | 'DELIVERY', at: number): SlotProblem | null {
+    const sch = menu?.scheduleOption
+    if (!sch || !date || !time) return null
+    return slotProblem(sch, date, time, new Date(at), slotShiftMinutes(sch, type))
+  }
+  // The CART's menu, against the latest clock tick (every minute, on returning to the tab, and
+  // fresh when the cart or checkout opens). Only once there is a cart: before that the date bar
+  // already shows the choice, and the menu switch / Add path below handles a menu change.
+  const cartSlotProblem = useMemo(
+    () => (nowTs == null || cart.length === 0 || !selDate || !selTime) ? null : slotProblemFor(checkoutMenu, selDate, selTime, orderType, nowTs),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [nowTs, cart.length, selDate, selTime, orderType, checkoutMenu],
+  )
+  /** Re-check on the real clock at a moment that matters (cart, checkout, Place Order). True when still fine. */
+  function slotStillBookable(): boolean {
+    if (cart.length === 0 || !selDate || !selTime) return true
+    const now = Date.now()
+    setNowTs(now)
+    return !slotProblemFor(checkoutMenu, selDate, selTime, orderType, now)
+  }
+  /** "12:00 PM on Sat, Dec 19 now needs more notice; the earliest is 12:15 PM." */
+  function slotProblemText(p: SlotProblem, menuName: string | undefined, date: string, time: string): string {
+    const when = `${formatTime12(time)} on ${fmtDateShort(date)}`
+    const head = p.kind === 'expired' ? `${when} now needs more notice`
+      : p.kind === 'closed' ? `${menuName || 'This menu'} is no longer taking orders`
+      : `${menuName || 'This menu'} isn't available ${formatTime12(time) && p.next?.date === date ? `at ${when}` : `on ${fmtDateShort(date)}`}`
+    if (!p.next) return `${head}.`
+    return `${head}; the earliest is ${p.next.date === date ? formatTime12(p.next.time) : `${fmtDateShort(p.next.date)} at ${formatTime12(p.next.time)}`}.`
+  }
+  function slotNextLabel(p: SlotProblem, date: string): string {
+    if (!p.next) return ''
+    return p.next.date === date ? formatTime12(p.next.time) : `${fmtDateShort(p.next.date)}, ${formatTime12(p.next.time)}`
+  }
+  /** One tap: move the order to the nearest bookable slot. */
+  function applyNextSlot(p: SlotProblem | null) {
+    if (!p?.next) return
+    if (selDate && selTime) prevSelRef.current = { date: selDate, time: selTime }
+    setSelDate(p.next.date); setSelTime(p.next.time)
+    setTempDate(p.next.date); setTempTime(p.next.time)
+    setNowTs(Date.now())
+  }
+  // Why the picker reopened by itself (a menu switch or Add on a menu that can't serve the slot).
+  const [pickerNotice, setPickerNotice] = useState<string | null>(null)
 
   // Checkout funnel capture (abandonment tracking) — Direct Entry is a
   // restaurant admin placing on behalf of a customer, not a diner session, so
@@ -1143,15 +1199,36 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
     setPendingMenuSwitchIdx(null)
   }
 
+  /** If menu `idx` can't serve the chosen slot, reopen the picker on that menu and say why. */
+  function reopenPickerIfSlotUnavailable(idx: number): boolean {
+    const menu = menuData[idx]?.menu
+    if (!hasSelection || !selDate || !selTime || !menu) return false
+    const p = slotProblemFor(menu, selDate, selTime, orderType, Date.now())
+    if (!p) return false
+    openMenus(idx)
+    setPickerNotice(p.kind === 'expired'
+      ? `${formatTime12(selTime)} on ${fmtDateShort(selDate)} now needs more notice. Choose a new time.`
+      : `${menu.name} isn't available ${p.next?.date === selDate ? `at ${formatTime12(selTime)} on` : 'on'} ${fmtDateShort(selDate)}. Choose a date and time for this menu.`)
+    return true
+  }
+  // A menu tab. Reopens the picker when the tab's menu can't serve the chosen slot, unless the
+  // cart holds another menu's items: then the diner is only browsing, and Add (below) asks.
+  function switchMenuTab(i: number) {
+    setActiveMenuIdx(i)
+    const ref = menuData[i]?.menu?.reference
+    if (cart.length === 0 || cart[0].menuReference === ref) reopenPickerIfSlotUnavailable(i)
+  }
+
   function cancelMenuSwitch() {
     setPendingMenuSwitchIdx(null)
   }
 
-  function openMenus() {
+  function openMenus(idx: number = activeMenuIdx) {
     // Before any Start Order there is no customer choice to keep: the menu's own
     // settings decide, exactly as on page load. After one, the committed type,
     // date and time are kept where this menu still offers them.
-    prefillModalForMenu(activeMenuIdx, hasSelection ? orderType : null, hasSelection ? { date: selDate, time: selTime } : undefined)
+    // `idx`: a tab switch opens it on the tab just chosen, before activeMenuIdx has re-rendered.
+    prefillModalForMenu(idx, hasSelection ? orderType : null, hasSelection ? { date: selDate, time: selTime } : undefined)
     setTempHeadcount(headcount != null ? String(headcount) : '')
     setDeliveryAddrLine('')
     setDeliveryAddrDetails(null)
@@ -1161,7 +1238,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
     setMenusOpen(true)
   }
 
-  function closeMenus() { setMenusOpen(false); setCalOpen(false); pendingItemRef.current = null; setPendingMenuSwitchIdx(null) }
+  function closeMenus() { setMenusOpen(false); setCalOpen(false); pendingItemRef.current = null; setPendingMenuSwitchIdx(null); setPickerNotice(null) }
 
   function openCalendar() {
     if (!dateButtonRef.current) return
@@ -1302,6 +1379,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
     // checkout. The server refuses it anyway (isNativeDateTimeValid), but being
     // stopped at the pay screen after entering a card is a worse way to learn.
     cartLeadBreaches.length === 0 &&
+    !cartSlotProblem &&
     (orderType === 'PICKUP' || (addrValidated && !!addr.line1 && addr.lat != null && addr.lng != null))
 
   // ── Checkout funnel capture: pure-client transitions ───────────────────────
@@ -1314,7 +1392,8 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
   // Fire-and-forget: postFunnelStage never blocks or throws into the UI.
   useEffect(() => {
     if (isDirectEntry || !funnelSessionId || !fmRef || !selDate || !selTime) return
-    postFunnelStage({ sessionId: funnelSessionId, restaurantReference: fmRef, stage: 'DATE_TIME_SELECTED', fulfillmentType: orderType, selectedOrderDate: selDate, selectedOrderTime: selTime })
+    postFunnelStage({ sessionId: funnelSessionId, restaurantReference: fmRef, stage: 'DATE_TIME_SELECTED', fulfillmentType: orderType, selectedOrderDate: selDate, selectedOrderTime: selTime, menuReference: checkoutMenu?.reference ?? null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDirectEntry, funnelSessionId, fmRef, selDate, selTime, orderType])
 
   // "Cart modified" collapses into the same ITEM_ADDED stage as "first item
@@ -1328,6 +1407,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
         restaurantReference: fmRef,
         stage: 'ITEM_ADDED',
         fulfillmentType: orderType,
+        menuReference: cart[0]?.menuReference ?? null,
         cartValueCents: Math.round(subtotal * 100),
         itemCount: cart.reduce((s, i) => s + i.quantity, 0),
       })
@@ -1529,6 +1609,8 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
     // either way (isNativeDateTimeValid); being refused AFTER entering a card is
     // a worse way to find out. The conflict banner is on screen saying why.
     cartLeadBreaches.length === 0 &&
+    // The chosen slot must still be bookable on the cart's menu (slotProblem, the gate's own check).
+    !cartSlotProblem &&
     (orderType === 'PICKUP' || (!!addr.line1 && addr.lat != null && addr.lng != null))
 
   // ── Desktop sidebar: keep "Continue to Checkout" on screen ───────────────
@@ -1602,6 +1684,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
   // Subtotal/total are already shown in the order summary above the button, so
   // the label is just the action.
   const ctaLabel = orderingPaused ? 'Not accepting online orders'
+    : cartSlotProblem ? 'Choose a new time'
     : cartLeadBreaches.length > 0 ? `Not available for ${fmtDateShort(selDate)}`
     : cartCount > 0 ? 'Continue to Checkout' : 'Browse Menu → Start Order'
 
@@ -1610,12 +1693,15 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
   // the auth modal with a pending action that resumes checkout after sign-in.
   function proceedToCheckout(closeMobileCart: boolean) {
     if (!canCheckout) return
+    // Checkout opens: re-check the slot on the real clock (the minute tick may be up to 60s old).
+    if (!slotStillBookable()) return
     cancelPreview()
     if (closeMobileCart) setMobileCartOpen(false)
     setCheckoutOpen(true)
   }
   function startCheckout(closeMobileCart: boolean) {
     if (!canCheckout) return
+    if (!slotStillBookable()) return
     if (!user && !isDirectEntry) {
       // 'signup', not 'login': at checkout the first-time customer is the common
       // case — most people ordering catering from a restaurant's page have never
@@ -1795,6 +1881,12 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
       openMenus()
       return
     }
+    // The chosen date or time isn't bookable on THIS menu (another menu's date, or the clock has
+    // passed its notice): pick one this menu serves first, then the item is added.
+    if (reopenPickerIfSlotUnavailable(activeMenuIdx)) {
+      pendingItemRef.current = pkg
+      return
+    }
     if (remainingToAdd(pkg) === 0) return // sold out for the selected date
     // Enforcement point 1 of 3. The card already says so and is visibly
     // non-interactive; this is the guard behind it, so a programmatic or
@@ -1962,7 +2054,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                 <span aria-hidden style={{ color: '#ddd' }}>·</span>
                 <span style={{ color: '#727272' }}>{orderType === 'PICKUP' ? 'Pickup' : 'Delivery'}</span>
               </div>
-              <button onClick={openMenus} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: BLUE, fontWeight: 700, fontFamily: F, padding: '2px 6px' }}>Edit</button>
+              <button onClick={() => openMenus()} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: BLUE, fontWeight: 700, fontFamily: F, padding: '2px 6px' }}>Edit</button>
             </div>
             {!hideHeadcount && headcount != null && (
               <div style={{ fontSize: 12, color: '#555', marginTop: 4 }}>
@@ -1977,7 +2069,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
         ) : null
       ) : fmSlug ? (
         <div style={{ padding: '12px 16px', borderBottom: '1px solid #f4f4f4' }}>
-          <button onClick={openMenus} style={{ width: '100%', padding: '10px', background: '#f0f0f8', border: `1.5px dashed ${INDIGO}30`, borderRadius: 10, cursor: 'pointer', fontFamily: F, fontSize: 13, fontWeight: 600, color: INDIGO }}>
+          <button onClick={() => openMenus()} style={{ width: '100%', padding: '10px', background: '#f0f0f8', border: `1.5px dashed ${INDIGO}30`, borderRadius: 10, cursor: 'pointer', fontFamily: F, fontSize: 13, fontWeight: 600, color: INDIGO }}>
             📅 Select Date & Time
           </button>
         </div>
@@ -1998,7 +2090,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
           ) : (
             <div style={{ fontSize: 13, color: '#727272' }}>No address selected</div>
           )}
-          <button onClick={openMenus} style={{ marginTop: 7, background: 'none', border: 'none', color: BLUE, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0, fontFamily: F }}>
+          <button onClick={() => openMenus()} style={{ marginTop: 7, background: 'none', border: 'none', color: BLUE, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0, fontFamily: F }}>
             Change address
           </button>
         </div>
@@ -2206,7 +2298,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                 <div role="alert" data-testid="fulfilment-mismatch-notice"
                   style={{ background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: 8, padding: '8px 12px', marginBottom: 4, fontSize: 12, color: '#92400E', lineHeight: 1.45 }}>
                   {fulfilmentOnlyLabel(checkoutTypes)}{' '}
-                  <button type="button" onClick={openMenus} style={{ background: 'none', border: 'none', padding: 0, color: '#92400E', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: F, fontSize: 12 }}>
+                  <button type="button" onClick={() => openMenus()} style={{ background: 'none', border: 'none', padding: 0, color: '#92400E', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: F, fontSize: 12 }}>
                     Change to {checkoutTypes[0] === 'DELIVERY' ? 'delivery' : 'pickup'}
                   </button>
                 </div>
@@ -2337,7 +2429,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                 {orderType === 'PICKUP' ? '🏃 Pickup' : '🚚 Delivery'}
               </span>
             </div>
-            <button onClick={openMenus} style={{ padding: '6px 14px', background: 'none', border: '1.5px solid #e8e8e8', borderRadius: 20, cursor: 'pointer', fontSize: 12, fontWeight: 700, color: '#555', fontFamily: F }}>
+            <button onClick={() => openMenus()} style={{ padding: '6px 14px', background: 'none', border: '1.5px solid #e8e8e8', borderRadius: 20, cursor: 'pointer', fontSize: 12, fontWeight: 700, color: '#555', fontFamily: F }}>
               ✏️ Edit
             </button>
           </div>
@@ -2424,7 +2516,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
           </div>
           <div className="menu-tabs-inline" style={{ display: 'flex', overflowX: 'auto', borderTop: '1px solid #f0f0f0' }}>
             {menuData.length > 0 ? menuData.map((s, i) => (
-              <button key={s.menu.reference} onClick={() => setActiveMenuIdx(i)} style={{
+              <button key={s.menu.reference} onClick={() => switchMenuTab(i)} style={{
                 padding: '11px 18px', background: 'none', border: 'none', cursor: 'pointer',
                 fontSize: 13, fontWeight: activeMenuIdx === i ? 700 : 500,
                 color: activeMenuIdx === i ? INDIGO : '#666',
@@ -2445,7 +2537,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
         <div className="menu-tabs-sticky" style={{ position: 'sticky', top: hasSelection ? 46 : 0, zIndex: 140, background: '#fff', borderBottom: '1px solid #f0f0f0', boxShadow: '0 2px 6px rgba(0,0,0,0.06)' }}>
           <div style={{ display: 'flex', overflowX: 'auto', maxWidth: 1140, margin: '0 auto', padding: '0 12px' }}>
             {menuData.map((s, i) => (
-              <button key={s.menu.reference} onClick={() => setActiveMenuIdx(i)} style={{
+              <button key={s.menu.reference} onClick={() => switchMenuTab(i)} style={{
                 padding: '11px 16px', background: 'none', border: 'none', cursor: 'pointer',
                 fontSize: 13, fontWeight: activeMenuIdx === i ? 700 : 500,
                 color: activeMenuIdx === i ? INDIGO : '#666',
@@ -2684,7 +2776,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
           hidden entirely when there's no valid menu (nothing to order). */}
       {isMobileViewport !== false && menuData.length > 0 && (
       <div className="mobile-order-bar" style={{ display: 'none', position: 'fixed', bottom: 0, left: 0, right: 0, padding: '12px 16px', paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', background: '#fff', borderTop: '1px solid #f0f0f0', boxShadow: '0 -4px 16px rgba(0,0,0,0.06)', zIndex: 100 }}>
-        <button onClick={() => setMobileCartOpen(true)}
+        <button onClick={() => { if (cartSlotProblem) { openMenus(cartMenuIdx >= 0 ? cartMenuIdx : activeMenuIdx); return } setNowTs(Date.now()); setMobileCartOpen(true) }}
           onMouseOver={e => { if (cartCount > 0) e.currentTarget.style.background = '#4A5FD4' }}
           onMouseOut={e => { if (cartCount > 0) e.currentTarget.style.background = '#586CE1' }}
           style={{ width: '100%', padding: '14px', background: cartCount > 0 ? '#586CE1' : '#e8e8e8', color: cartCount > 0 ? '#fff' : '#727272', border: 'none', borderRadius: 12, fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: F, boxShadow: cartCount > 0 ? '0 4px 14px rgba(91,111,232,0.28)' : 'none' }}>
@@ -2736,6 +2828,13 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
               <div style={{ fontSize: 17, fontWeight: 800, color: DARK, letterSpacing: '-0.02em' }}>Menus</div>
               <button onClick={closeMenus} style={{ background: '#f4f4f8', border: 'none', cursor: 'pointer', width: 32, height: 32, borderRadius: '50%', fontSize: 18, color: '#555', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: F }}>×</button>
             </div>
+
+            {/* Why the picker opened by itself: the chosen slot isn't bookable on this menu */}
+            {pickerNotice && (
+              <div role="status" data-testid="picker-notice" style={{ padding: '12px 20px', background: '#FFF7ED', borderBottom: '1px solid #f0f0f0', flexShrink: 0, fontSize: 13, color: '#7C2D12', lineHeight: 1.5 }}>
+                {pickerNotice}
+              </div>
+            )}
 
             {/* Warn-and-clear — a different menu than what's in the cart was picked */}
             {pendingMenuSwitchIdx != null && (
@@ -2957,6 +3056,10 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
           addr={addr} subtotal={subtotal} tipAmt={tipAmt} svcAmt={svcAmt} serviceChargePct={svcPct} minOrder={minOrder}
           headcount={headcount} onHeadcount={setHeadcount} hideHeadcount={hideHeadcount}
           menuReference={checkoutMenu?.reference ?? null}
+          slotProblemText={cartSlotProblem ? slotProblemText(cartSlotProblem, checkoutMenu?.name, selDate, selTime) : null}
+          slotNextLabel={cartSlotProblem?.next ? slotNextLabel(cartSlotProblem, selDate) : null}
+          onUseNextSlot={() => applyNextSlot(cartSlotProblem)}
+          recheckSlot={slotStillBookable}
           offeredTypes={checkoutTypes}
           isFirstParty={isFirstParty}
           isDirectEntry={isDirectEntry}
@@ -3163,6 +3266,11 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
            it stay frozen. .date-time-sticky's top drops from 50 (flush below
            the sticky header, desktop) to 0 (flush with the viewport, since
            nothing is reserved above it once the header scrolls off). */
+        /* The cart alerts (slot no longer bookable, item needs more notice): full width on a phone and
+           above the fixed cart bar, not a narrow box over it. */
+        @media (max-width: 900px) {
+          .cart-alert { width: calc(100vw - 32px); bottom: calc(88px + env(safe-area-inset-bottom)) !important; box-sizing: border-box; }
+        }
         @media (max-width: 900px) {
           .header-scroll-mobile { position: static !important; }
           .date-time-sticky { top: 0 !important; }
@@ -3180,8 +3288,33 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
           Grand Slam because the customer nudged the date is a worse outcome
           than the block itself; the customer decides which of the two things
           they actually wanted. */}
-      {cartLeadBreaches.length > 0 && (
-        <div role="alert" style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', background: '#fff', border: '1px solid #FDA29B', borderLeft: '4px solid #B42318', color: DARK, padding: '14px 18px', borderRadius: 12, fontSize: 13, fontFamily: F, zIndex: 950, boxShadow: '0 8px 28px rgba(0,0,0,0.18)', maxWidth: 'min(460px, calc(100vw - 32px))' }}>
+      {/* ── Chosen slot no longer bookable on the cart's menu ─────────────
+          Same shape as the lead-time banner below, and shown instead of it: moving the time usually
+          settles both. No dismiss, for the same reason: the cart can't check out until it is resolved,
+          and the screen must say why. Hidden while checkout is open, which shows its own copy. */}
+      {cartSlotProblem && !checkoutOpen && (
+        <div role="alert" data-testid="slot-problem" className="cart-alert" style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', background: '#fff', border: '1px solid #FDA29B', borderLeft: '4px solid #B42318', color: DARK, padding: '14px 18px', borderRadius: 12, fontSize: 13, fontFamily: F, zIndex: 950, boxShadow: '0 8px 28px rgba(0,0,0,0.18)', maxWidth: 'min(460px, calc(100vw - 32px))' }}>
+          <div style={{ fontWeight: 800, marginBottom: 4 }}>
+            {cartSlotProblem.kind === 'expired' ? 'That time needs more notice now' : 'That time isn\u2019t available'}
+          </div>
+          <div style={{ color: '#585786', lineHeight: 1.55 }}>
+            {slotProblemText(cartSlotProblem, checkoutMenu?.name, selDate, selTime)}
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+            {cartSlotProblem.next && (
+              <button type="button" onClick={() => applyNextSlot(cartSlotProblem)} style={{ padding: '8px 14px', borderRadius: 999, border: 'none', background: BLUE, color: '#fff', fontSize: 12.5, fontWeight: 700, fontFamily: F, cursor: 'pointer' }}>
+                Use {slotNextLabel(cartSlotProblem, selDate)}
+              </button>
+            )}
+            <button type="button" onClick={() => openMenus(cartMenuIdx >= 0 ? cartMenuIdx : activeMenuIdx)} style={{ padding: '8px 14px', borderRadius: 999, border: `1px solid ${BLUE}`, background: '#fff', color: BLUE, fontSize: 12.5, fontWeight: 700, fontFamily: F, cursor: 'pointer' }}>
+              Choose another time
+            </button>
+          </div>
+        </div>
+      )}
+
+      {cartLeadBreaches.length > 0 && !cartSlotProblem && (
+        <div role="alert" className="cart-alert" style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', background: '#fff', border: '1px solid #FDA29B', borderLeft: '4px solid #B42318', color: DARK, padding: '14px 18px', borderRadius: 12, fontSize: 13, fontFamily: F, zIndex: 950, boxShadow: '0 8px 28px rgba(0,0,0,0.18)', maxWidth: 'min(460px, calc(100vw - 32px))' }}>
           <div style={{ fontWeight: 800, marginBottom: 4 }}>
             {cartLeadBreaches.length > 1 ? 'Some items need more notice' : 'This item needs more notice'}
           </div>
@@ -3196,7 +3329,7 @@ export default function RestaurantClient({ restaurant, fmSlug, fmRef, menuData, 
                 Go back to {fmtDateShort(prevSelRef.current.date)}
               </button>
             )}
-            <button type="button" onClick={openMenus} style={{ padding: '8px 14px', borderRadius: 999, border: `1px solid ${BLUE}`, background: '#fff', color: BLUE, fontSize: 12.5, fontWeight: 700, fontFamily: F, cursor: 'pointer' }}>
+            <button type="button" onClick={() => openMenus()} style={{ padding: '8px 14px', borderRadius: 999, border: `1px solid ${BLUE}`, background: '#fff', color: BLUE, fontSize: 12.5, fontWeight: 700, fontFamily: F, cursor: 'pointer' }}>
               Choose a later date
             </button>
             <button type="button" onClick={removeLeadBlockedItems} style={{ padding: '8px 14px', borderRadius: 999, border: '1px solid #e5e5e5', background: '#fff', color: '#727272', fontSize: 12.5, fontWeight: 700, fontFamily: F, cursor: 'pointer' }}>

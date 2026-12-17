@@ -10,7 +10,10 @@ export const runtime = 'nodejs'
 // reasoning as isTrackableInitStage. A bad value here should just be dropped, not 400 (this
 // route always 200s regardless -- see below), and never reach a DATE cast in the DB layer.
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
-const TIME_RE = /^\d{2}:\d{2}$/
+// The page's slot times are 'HH:MM:SS' (lib/scheduling/cutoffs.ts timesFrom). This only accepted 'HH:MM', so every
+// chosen time was dropped: 0 of 798 rows had one on 2026-12-17. Stored as 'HH:MM'.
+const TIME_RE = /^\d{2}:\d{2}(:\d{2})?$/
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // Lightweight capture target for the pure-client checkout transitions (date/
 // time selected, item added / cart modified — see RestaurantClient.tsx). The
@@ -21,7 +24,7 @@ const TIME_RE = /^\d{2}:\d{2}$/
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const { sessionId, restaurantReference, stage, fulfillmentType, cartValueCents, itemCount, selectedOrderDate, selectedOrderTime, refusal, automated, checkoutPath } = body || {}
+    const { sessionId, restaurantReference, stage, fulfillmentType, cartValueCents, itemCount, selectedOrderDate, selectedOrderTime, menuReference, refusal, automated, checkoutPath } = body || {}
 
     if (typeof sessionId !== 'string' || !sessionId || typeof restaurantReference !== 'string' || !restaurantReference) {
       return NextResponse.json({ ok: false, skipped: true })
@@ -49,7 +52,8 @@ export async function POST(req: NextRequest) {
       cartValueCents: Number.isFinite(cartValueCents) ? cartValueCents : null,
       itemCount: Number.isFinite(itemCount) ? itemCount : null,
       selectedOrderDate: typeof selectedOrderDate === 'string' && DATE_RE.test(selectedOrderDate) ? selectedOrderDate : null,
-      selectedOrderTime: typeof selectedOrderTime === 'string' && TIME_RE.test(selectedOrderTime) ? selectedOrderTime : null,
+      selectedOrderTime: typeof selectedOrderTime === 'string' && TIME_RE.test(selectedOrderTime) ? selectedOrderTime.slice(0, 5) : null,
+      menuReference: typeof menuReference === 'string' && UUID_RE.test(menuReference) ? menuReference : null,
       device: ctx.device,
       route: ctx.route,
       internalReason: ctx.internalReason,

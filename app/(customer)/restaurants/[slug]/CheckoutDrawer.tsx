@@ -72,6 +72,14 @@ interface Props {
   // set is stated at the TOP of the drawer and blocks Place Order, instead of the
   // customer filling everything in and the server refusing it.
   offeredTypes?: ('PICKUP' | 'DELIVERY')[]
+  // The chosen slot is no longer bookable on the cart's menu (RestaurantClient's slotProblem, the
+  // Place Order gate's own check): the sentence to show, the one-tap alternative, and a fresh
+  // re-check run at Place Order. Stated at the TOP of the drawer and blocks Place Order, like
+  // offeredTypes above, instead of the server refusing after the card is entered.
+  slotProblemText?: string | null
+  slotNextLabel?: string | null
+  onUseNextSlot?: () => void
+  recheckSlot?: () => boolean
   // Restaurant-level delivery time-window setting ('exact' | '30_min' | '1_hour').
   // Display-only: delivery orders show the time as a range in the summary.
   deliveryOrderTimeWindows?: string
@@ -175,11 +183,14 @@ function fmtTime(t: string) {
 }
 
 // ── Component ──────────────────────────────────────────────────────────────────
+const SLOT_ERROR = 'That time is no longer available. Choose a new time at the top of checkout, then place your order.'
+
 export default function CheckoutDrawer({
   fmRef, fmSlug, restaurantName, cart, selDate, selTime, orderType, offeredTypes, deliveryOrderTimeWindows, includeUtensils = false,
   addr, menuReference, subtotal, tipAmt, svcAmt, serviceChargePct = 0, minOrder, headcount, onHeadcount, hideHeadcount = false,
   isFirstParty = false, isDirectEntry = false, directEntryMethod = 'payment', funnelSessionId = '',
   onChangeAddress, onPromoChange, onClose,
+  slotProblemText = null, slotNextLabel = null, onUseNextSlot, recheckSlot,
 }: Props) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -584,8 +595,10 @@ export default function CheckoutDrawer({
 
   const taxIdValid = /^\d{6,12}$/.test(taxExemptId)
   const canApplyExempt = taxIdValid && !!taxExemptState
+  // Once the slot is fixed (Use ..., or a new time chosen), drop the Place Order message it caused.
+  useEffect(() => { if (!slotProblemText) setError(e => (e === SLOT_ERROR ? '' : e)) }, [slotProblemText])
   const typeNotOffered = !!offeredTypes && offeredTypes.length > 0 && !offeredTypes.includes(orderType)
-  const canProceed = cart.length > 0 && !!selDate && !!selTime && !typeNotOffered && (orderType === 'PICKUP' || (!!addr.line1 && !!addr.city && !!addr.state && !!addr.zip && addr.lat != null && addr.lng != null))
+  const canProceed = cart.length > 0 && !!selDate && !!selTime && !typeNotOffered && !slotProblemText && (orderType === 'PICKUP' || (!!addr.line1 && !!addr.city && !!addr.state && !!addr.zip && addr.lat != null && addr.lng != null))
   const fmAddr: FmDeliveryAddr = {
     addressLine1: addr.line1,
     addressLine2: addr.line2 || '',
@@ -978,6 +991,10 @@ export default function CheckoutDrawer({
   // between two clicks that land before any re-render.
   async function handlePlaceOrder() {
     if (typeNotOffered) return // the cart's menu doesn't offer this type (banner at top says so)
+    if (slotProblemText) return // the chosen slot isn't bookable (banner at top says so)
+    // Re-check the slot on the real clock right before placing: a diner can sit on this screen
+    // past the menu's notice. A refusal here re-renders with the banner at the top.
+    if (recheckSlot && !recheckSlot()) { setError(SLOT_ERROR); return }
     if (placeOrderLockRef.current) return
     placeOrderLockRef.current = true
     try {
@@ -1406,6 +1423,23 @@ export default function CheckoutDrawer({
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px' }}>
+          {slotProblemText && (
+            <div role="alert" data-testid="checkout-slot-problem"
+              style={{ background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: '#92400E', lineHeight: 1.5 }}>
+              {slotProblemText}{' '}
+              {slotNextLabel && onUseNextSlot ? (
+                <button type="button" onClick={onUseNextSlot}
+                  style={{ background: 'none', border: 'none', padding: 0, color: '#92400E', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13 }}>
+                  Use {slotNextLabel}
+                </button>
+              ) : (
+                <button type="button" onClick={onChangeAddress}
+                  style={{ background: 'none', border: 'none', padding: 0, color: '#92400E', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13 }}>
+                  Choose another time
+                </button>
+              )}
+            </div>
+          )}
           {typeNotOffered && (
             <div role="alert" data-testid="checkout-fulfilment-mismatch"
               style={{ background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: '#92400E', lineHeight: 1.5 }}>
@@ -1781,7 +1815,7 @@ export default function CheckoutDrawer({
           {error && (
             <div style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: 8, padding: '10px 12px', marginBottom: 12, color: '#991B1B', fontSize: 13 }}>{error}</div>
           )}
-          <button onClick={handlePlaceOrder} disabled={step !== 'payment' || typeNotOffered}
+          <button onClick={handlePlaceOrder} disabled={step !== 'payment' || typeNotOffered || !!slotProblemText}
             style={{ width: '100%', padding: '14px', background: BLUE, color: '#fff', border: 'none', borderRadius: 12, fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: F, boxShadow: '0 4px 14px rgba(91,111,232,0.25)', transition: 'all 0.15s' }}>
             {hideCard ? 'Send Invoice' : `Place Order · ${fmt$(payTotal)}`}
           </button>

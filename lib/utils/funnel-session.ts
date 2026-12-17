@@ -49,6 +49,9 @@ export interface PostFunnelStageInput {
   // RestaurantClient.tsx's own effect). 'YYYY-MM-DD' / 'HH:MM', matching selDate/selTime as-is.
   selectedOrderDate?: string | null
   selectedOrderTime?: string | null
+  // The menu the session is ordering from: the cart's menu once there is a cart, else the menu the
+  // date was picked on. Latest value wins.
+  menuReference?: string | null
 }
 
 // Fire-and-forget by design: callers must NOT await this in a way that blocks

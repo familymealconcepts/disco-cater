@@ -26,6 +26,8 @@ export interface RecordFunnelStageInput {
   // stage omits it and relies on the COALESCE below to carry the value forward.
   selectedOrderDate?: string | null
   selectedOrderTime?: string | null
+  // The menu being ordered from (cart's menu once there is one). Latest value wins. 2026-12-17.
+  menuReference?: string | null
   // Who and what the session is (lib/checkout-funnel-context.ts). device and route refresh to the
   // latest known value like the cart snapshot; internalReason is sticky -- once a row is marked as
   // our own traffic it stays marked, and keeps the first reason it was marked for.
@@ -58,9 +60,9 @@ async function writeStage(input: RecordFunnelStageInput): Promise<void> {
     `INSERT INTO disco_checkout_funnel_sessions (
        session_id, restaurant_reference, fulfillment_type, furthest_stage, furthest_stage_rank,
        cart_value_cents, item_count, order_reference, contact_entered, selected_order_date, selected_order_time,
-       device, route, is_internal, internal_reason,
+       device, route, is_internal, internal_reason, menu_reference,
        ${stageColumn}, created_at, updated_at
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW(), NOW(), NOW())
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW(), NOW(), NOW())
      ON CONFLICT (session_id) DO UPDATE SET
        -- Monotonic: only advance furthest_stage, never regress it.
        furthest_stage = CASE WHEN EXCLUDED.furthest_stage_rank > disco_checkout_funnel_sessions.furthest_stage_rank
@@ -76,6 +78,7 @@ async function writeStage(input: RecordFunnelStageInput): Promise<void> {
        contact_entered = disco_checkout_funnel_sessions.contact_entered OR EXCLUDED.contact_entered,
        device = COALESCE(EXCLUDED.device, disco_checkout_funnel_sessions.device),
        route = COALESCE(EXCLUDED.route, disco_checkout_funnel_sessions.route),
+       menu_reference = COALESCE(EXCLUDED.menu_reference, disco_checkout_funnel_sessions.menu_reference),
        -- Sticky: our own traffic stays marked, with the first reason found.
        is_internal = disco_checkout_funnel_sessions.is_internal OR EXCLUDED.is_internal,
        internal_reason = COALESCE(disco_checkout_funnel_sessions.internal_reason, EXCLUDED.internal_reason),
@@ -98,6 +101,7 @@ async function writeStage(input: RecordFunnelStageInput): Promise<void> {
       input.route ?? null,
       !!input.internalReason,
       input.internalReason ?? null,
+      input.menuReference ?? null,
     ],
   )
 }
