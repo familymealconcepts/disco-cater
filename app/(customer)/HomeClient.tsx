@@ -404,7 +404,10 @@ const HOME_CSS = `
 .hm-feat-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 20px 40px; }
 .hm-underline { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: ${SITE.ink}; border-bottom: 1px solid currentColor; padding-bottom: 2px; white-space: nowrap; }
 .hm-underline:hover { color: ${SITE.accent}; }
-.hm-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 48px 24px; }
+/* Four favorites in one row from 1080px (Peter, Dec 17): auto-fit at 250px min dropped Son Del North onto a row
+   of its own below ~1200px, and at 1200 itself in Safari with a visible scrollbar. 981-1079: two by two. <=980: stacked. */
+.hm-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px 24px; }
+@media (min-width: 1080px) { .hm-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .hm-card { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .hm-card-img { display: block; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 6px; background: ${SITE.warm}; }
 .hm-card-img img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s ease; }
