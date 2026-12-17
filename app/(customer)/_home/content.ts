@@ -45,8 +45,8 @@ export const FEATURED = [
   },
   {
     name: 'Son Del North',
-    loc: 'Mexican • Lower East Side',
-    href: '/restaurants/sondelnorth-les',
+    loc: 'Mexican • Multiple Locations',
+    href: '/locations/sondelnorth', // both Son del North locations
     img: 'https://cdn.sanity.io/images/0j4eqnmw/production/66d662b5f5f1ae6a24561e1bee4c59fa194bc703-4000x2667.webp?w=800',
     alt: 'Food from Son del North',
   },
