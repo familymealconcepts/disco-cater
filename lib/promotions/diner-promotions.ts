@@ -183,7 +183,7 @@ export async function searchDiners(q: string, limit = 20): Promise<{ id: number;
   return rows.map((r) => ({ id: Number(r.id), email: r.email, name: r.name }))
 }
 
-async function customerIdForEmail(email: string): Promise<number | null> {
+export async function customerIdForEmail(email: string): Promise<number | null> {
   if (!email) return null
   const rows = (await sql`SELECT id FROM disco_customers WHERE lower(email) = lower(${email}) AND disabled_at IS NULL LIMIT 1`) as { id: number }[]
   return rows[0] ? Number(rows[0].id) : null

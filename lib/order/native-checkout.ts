@@ -13,7 +13,7 @@ import { computeThirdPartyDelivery, menuRowToScheduleExtras, type DeliverySettin
 import { cents, discountedBase, assertFiniteMoney } from '../promo-pricing'
 import { buildNativeChargeDescription } from './charge-description'
 import { buildNativeScheduleOption, type NativeScheduleConfig } from '../scheduling/native-schedule'
-import { isDateTimeBookable, readyTimeForSlot, thirdPartyShiftFor } from '../scheduling/cutoffs'
+import { isDateTimeBookable, readyTimeForSlot, thirdPartyShiftFor, type FmScheduleLike } from '../scheduling/cutoffs'
 import { validateNativeDelivery, type NativeDeliveryAddress } from './native-delivery'
 import { resolveNativeRestaurantPromo, type NativePromoResolution, type NativePromoReason } from '../promo-native'
 import { TAX_EXEMPT_ID_RE } from './tax-exempt'
@@ -547,6 +547,18 @@ export async function isNativeDateTimeValid(restaurantReference: string, orderDa
     const breaches = await findCategoryLeadBreaches(restaurantReference, opts.itemReferences, orderDate, readyTime)
     if (breaches.length) return false
   }
+  const scheduleOption = await loadNativeScheduleOption(restaurantReference, menuReference)
+  if (!scheduleOption) return true
+  return isDateTimeBookable(scheduleOption, orderDate, orderTime, undefined, shift)
+}
+
+/**
+ * The schedule the Place Order gate judges a slot against: the tagged menu (else the primary
+ * active menu) in the restaurant's own zone. null = the restaurant has no menu, which the gate
+ * passes. Shared by isNativeDateTimeValid and the cart-outreach cutoff (lib/cart-outreach), so
+ * both read the same rules.
+ */
+export async function loadNativeScheduleOption(restaurantReference: string, menuReference?: string): Promise<FmScheduleLike | null> {
   let menu: ScheduleMenuRow | undefined
   if (menuReference) {
     // withDiscoTables: SCHEDULE_MENU_COLUMNS names hard_cutoff_time, an additive
@@ -569,7 +581,7 @@ export async function isNativeDateTimeValid(restaurantReference: string, orderDa
     `, runDiscoMenuMigrations).catch(() => [])) as ScheduleMenuRow[]
     menu = rows[0]
   }
-  if (!menu) return true
+  if (!menu) return null
   // THE RESTAURANT'S OWN CLOCK, not this process's. This function is the
   // server-side placement gate and runs on Vercel in UTC, while the picker that
   // offered the slot ran in the CUSTOMER's browser zone. Without this the two
@@ -585,13 +597,12 @@ export async function isNativeDateTimeValid(restaurantReference: string, orderDa
   const tzRows = (await sql`
     SELECT timezone FROM disco_restaurant_cache WHERE restaurant_reference = ${restaurantReference} LIMIT 1
   `.catch(e => { console.error('[native-checkout] timezone lookup failed for', restaurantReference, e instanceof Error ? e.message : e); return [] })) as { timezone: string | null }[]
-  const scheduleOption = {
+  return {
     ...buildNativeScheduleOption(menu.schedule_config, menu.availability_mode, menu.start_date, menu.end_date),
     ...menuRowToScheduleExtras(menu),
     ...(Array.isArray(menu.skipped_days) && menu.skipped_days.length ? { skippedDays: menu.skipped_days } : {}),
     timezone: tzRows[0]?.timezone ?? null,
   }
-  return isDateTimeBookable(scheduleOption, orderDate, orderTime, undefined, shift)
 }
 
 export function cartSubtotal(items: NativeCartItem[]): number {
