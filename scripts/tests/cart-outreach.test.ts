@@ -8,6 +8,7 @@ import { isDateTimeBookable, type FmScheduleLike } from '../../lib/scheduling/cu
 import { findSlotCutoff } from '../../lib/cart-outreach/cutoff'
 import { renderOutreachEmail, restaurantLink, clockLabel, outreachSubject, OUTREACH_POSTAL_ADDRESS } from '../../lib/cart-outreach/emails'
 import { CANNOT_TAKE_ORDERS } from '../../lib/checkout-funnel'
+import { nmBlockedEmails } from '../../lib/marketing/nm-do-not-contact'
 
 let n = 0
 const ok = (c: unknown, m: string) => { assert.ok(c, m); n++ }
@@ -67,7 +68,34 @@ ok(src.includes("process.env.CART_OUTREACH_SENDING_ENABLED === 'true'"), 'sendin
 ok(src.indexOf('await claim(') < src.indexOf('giveFreeDelivery(to') && src.indexOf('await claim(') < src.indexOf('const res = await sendEmail({\n    to, subject'), 'claim before the promotion and the send')
 ok(src.includes("OUTREACH_DOMAIN = 'hello.discocater.com'"), 'sends from hello.discocater.com')
 ok(src.includes('emailDiner: false'), "the promotion's own email stays off")
-ok(src.includes('nmBlockedEmails([to])') && src.includes('mailgunSuppressions(to)'), 'do-not-contact and Mailgun checked at click time')
+ok(src.includes("nmBlockedEmails([to], 'CART_DNC_CHECK_SECRET')") && src.includes('mailgunSuppressions(to)'), 'do-not-contact (with its own secret) and Mailgun checked at click time')
+ok(!/nmBlockedEmails\(\[to\]\)/.test(src), 'cart outreach never sends the campaign scripts\' DNC_CHECK_SECRET')
+ok(/secretEnv: 'DNC_CHECK_SECRET' \| 'CART_DNC_CHECK_SECRET' = 'DNC_CHECK_SECRET'/.test(readFileSync('lib/marketing/nm-do-not-contact.ts', 'utf8')), 'campaign scripts keep DNC_CHECK_SECRET by default')
 ok(!/cron|setInterval|schedule\(/i.test(readFileSync('lib/cart-outreach/outreach.ts', 'utf8').replace(/\/\/.*$/gm, '')), 'no scheduled sending')
 
-console.log(`cart-outreach: ${n} passed`)
+// ── which secret goes to NM OS (fetch stubbed; no network) ─────────────────
+void (async () => {
+  const realFetch = globalThis.fetch
+  const saved = [process.env.DNC_CHECK_SECRET, process.env.CART_DNC_CHECK_SECRET]
+  process.env.DNC_CHECK_SECRET = 'campaign-test-value'
+  process.env.CART_DNC_CHECK_SECRET = 'cart-test-value'
+  const sent: string[] = []
+  globalThis.fetch = (async (_u: unknown, init?: RequestInit) => {
+    sent.push(String((init?.headers as Record<string, string>).Authorization))
+    return new Response(JSON.stringify({ blocked: [], checked: 1, activeSuppressions: 5 }), { status: 200 })
+  }) as typeof fetch
+  try {
+    await nmBlockedEmails(['a@example.com'], 'CART_DNC_CHECK_SECRET')
+    await nmBlockedEmails(['a@example.com'])
+    eq(sent, ['Bearer cart-test-value', 'Bearer campaign-test-value'], 'cart sends CART_DNC_CHECK_SECRET; the default stays DNC_CHECK_SECRET')
+    delete process.env.CART_DNC_CHECK_SECRET
+    let threw = false
+    try { await nmBlockedEmails(['a@example.com'], 'CART_DNC_CHECK_SECRET') } catch { threw = true }
+    ok(threw && sent.length === 2, 'no cart secret: fails closed and never falls back to the campaign secret')
+  } finally {
+    globalThis.fetch = realFetch
+    if (saved[0] === undefined) delete process.env.DNC_CHECK_SECRET; else process.env.DNC_CHECK_SECRET = saved[0]
+    if (saved[1] === undefined) delete process.env.CART_DNC_CHECK_SECRET; else process.env.CART_DNC_CHECK_SECRET = saved[1]
+  }
+  console.log(`cart-outreach: ${n} passed`)
+})().catch((e) => { console.error(e); process.exit(1) })

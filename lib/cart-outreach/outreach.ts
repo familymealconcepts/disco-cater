@@ -8,7 +8,7 @@
 //
 // Every check runs AT CLICK TIME, here, never from page-load data:
 //   - a reachable email (the signed-in account on the session's contact-step record)
-//   - NM OS do-not-contact (nmBlockedEmails: NM decides, fails closed)
+//   - NM OS do-not-contact (nmBlockedEmails with CART_DNC_CHECK_SECRET: NM decides, fails closed)
 //   - Mailgun suppression on all three domains (mailgunSuppressions: fails closed)
 //   - the order cutoff for the cart's slot (findSlotCutoff over the Place Order gate's own check)
 //   - not already sent (marketing_send_log claim, one per session per kind) and not ordered since
@@ -216,7 +216,7 @@ export async function checkOutreach(sessionId: string, kind: OutreachKind, now =
     if (since) blocks.push(`Ordered since, on ${shortDay(since)}`)
     if (kind === 'free_delivery' && (await customerIdForEmail(to)) == null) blocks.push('No Disco Cater account for that email')
     try {
-      const { blocked } = await nmBlockedEmails([to])
+      const { blocked } = await nmBlockedEmails([to], 'CART_DNC_CHECK_SECRET')
       if (blocked.has(to)) blocks.push('On NM OS do-not-contact')
     } catch (e) {
       blocks.push('Do-not-contact couldn\'t be checked')

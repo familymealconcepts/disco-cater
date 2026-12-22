@@ -67,9 +67,15 @@ const norm = (e: string) => e.trim().toLowerCase()
  * The subset of `emails` NM OS says must not receive a campaign, lowercased.
  * Throws NmDoNotContactUnavailable on any failure; never returns a partial answer.
  */
-export async function nmBlockedEmails(emails: string[]): Promise<{ blocked: Set<string>; activeSuppressions: number }> {
-  const secret = process.env.DNC_CHECK_SECRET
-  if (!secret) throw new NmDoNotContactUnavailable('DNC_CHECK_SECRET is not set')
+export async function nmBlockedEmails(
+  emails: string[],
+  // Which secret to send. The campaign scripts use DNC_CHECK_SECRET; cart abandonment has its own,
+  // CART_DNC_CHECK_SECRET (Peter 2026-12-22), so each can be rotated without touching the other.
+  // NM OS's check accepts either.
+  secretEnv: 'DNC_CHECK_SECRET' | 'CART_DNC_CHECK_SECRET' = 'DNC_CHECK_SECRET',
+): Promise<{ blocked: Set<string>; activeSuppressions: number }> {
+  const secret = process.env[secretEnv]
+  if (!secret) throw new NmDoNotContactUnavailable(`${secretEnv} is not set`)
   const url = process.env.NM_DNC_CHECK_URL || NM_DNC_CHECK_URL_DEFAULT
   const unique = [...new Set(emails.map(norm).filter(Boolean))]
   const blocked = new Set<string>()
