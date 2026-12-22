@@ -1,6 +1,8 @@
 import { sql, withDiscoTables, runCheckoutFunnelMigrations } from './db'
 import { type FunnelStage, FUNNEL_STAGE_RANK, FUNNEL_STAGE_TIMESTAMP_COLUMN } from './checkout-funnel-shared'
 import type { FunnelDevice, FunnelRoute, InternalReason } from './checkout-funnel-signals'
+import { alertOnce } from './ops-alert'
+import { orderDayKey } from './order-time'
 
 export type { FunnelStage } from './checkout-funnel-shared'
 
@@ -132,4 +134,34 @@ export async function recordFunnelRefusal(input: {
       [sessionId, restaurantReference, code.slice(0, 64), !!input.internalReason, input.internalReason ?? null],
     )
   }, runCheckoutFunnelMigrations)
+  if (!input.internalReason && CANNOT_TAKE_ORDERS[code]) await alertCannotTakeOrders(restaurantReference, code)
+}
+
+// ── PATH C: A RESTAURANT THAT CAN'T TAKE ORDERS AT ALL (Peter, 2026-12-22) ──────────────────────────
+// A diner was refused for a reason that refuses EVERY diner at that restaurant, not just their cart.
+// One #ops-alerts post per restaurant per reason per day (the day in the key, Eastern: an ops day,
+// not the restaurant's), however many diners hit it. Our own traffic never alerts. No cron: it fires
+// from the refusal itself. A failed alert never affects the diner's request.
+export const CANNOT_TAKE_ORDERS: Record<string, string> = {
+  restaurant_not_orderable: 'is not accepting online orders (archived, ordering disabled, or not set up)',
+  ordering_off: 'has online ordering switched off',
+  payment_unavailable: 'has no working payment setup (Stripe)',
+  tax_not_set_up: 'has no tax rate set up, so checkout can\'t price the order',
+}
+
+async function alertCannotTakeOrders(restaurantReference: string, code: string): Promise<void> {
+  try {
+    const day = orderDayKey(new Date(), 'America/New_York')
+    const rows = (await sql`SELECT name FROM disco_restaurant_cache WHERE restaurant_reference = ${restaurantReference} LIMIT 1`) as { name: string | null }[]
+    const name = rows[0]?.name || restaurantReference
+    await alertOnce(`cannot-take-orders:${restaurantReference}:${code}:${day}`, {
+      headline: `${name} can't take orders: a diner was refused at checkout`,
+      severity: 'warn',
+      lines: [`${name} ${CANNOT_TAKE_ORDERS[code]}.`, `Refusal: ${code}. One alert per restaurant per reason per day.`],
+      action: 'check the restaurant\'s setup in Super Admin; diners can\'t order until it is fixed.',
+      context: { restaurantReference, code, day },
+    })
+  } catch (e) {
+    console.error('[checkout-funnel] cannot-take-orders alert failed', restaurantReference, code, e instanceof Error ? e.message : e)
+  }
 }

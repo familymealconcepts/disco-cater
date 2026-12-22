@@ -240,7 +240,7 @@ export async function resumeCampaign(campaign = REBRAND_CAMPAIGN): Promise<void>
 // run already sent it, or died mid-send after claiming. Either way this run
 // must not send it. ON CONFLICT DO NOTHING makes the check and the claim one
 // atomic statement, so two concurrent drivers cannot both win.
-async function claim(r: CampaignRecipient, campaign: string): Promise<boolean> {
+export async function claim(r: CampaignRecipient, campaign: string): Promise<boolean> {
   const rows = (await sql`
     INSERT INTO marketing_send_log (campaign, email, restaurant_name, greeting_name, outcome)
     VALUES (${campaign}, ${r.email.toLowerCase().trim()}, ${r.restaurantName}, ${r.greetingName}, 'claimed')
@@ -255,14 +255,14 @@ async function claim(r: CampaignRecipient, campaign: string): Promise<boolean> {
  * to the pool instead of sitting at 'claimed' forever. Scoped to outcome
  * 'claimed' so it can never erase a row that already recorded a real send.
  */
-async function releaseClaim(email: string, campaign: string): Promise<void> {
+export async function releaseClaim(email: string, campaign: string): Promise<void> {
   await sql`
     DELETE FROM marketing_send_log
      WHERE campaign = ${campaign} AND email = ${email.toLowerCase().trim()} AND outcome = 'claimed'
   `
 }
 
-async function recordResult(
+export async function recordResult(
   email: string, campaign: string, outcome: 'sent' | 'failed',
   messageId: string | null, error: string | null,
 ): Promise<void> {

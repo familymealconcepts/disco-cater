@@ -68,6 +68,8 @@ export type AdminAuditAction =
   | 'admin_list_refresh' | 'map_cache_refresh' | 'google_enrich_run'
   // Super Admin → Promotions (lib/promotions/diner-promotions.ts): a diner promotion given or cancelled.
   | 'diner_promotion_create' | 'diner_promotion_cancel'
+  // NM OS Strategy: Cart Abandonment send buttons (lib/cart-outreach)
+  | 'cart_outreach_send'
 
 let auditTableEnsured = false
 export async function ensureAuditTable(): Promise<void> {

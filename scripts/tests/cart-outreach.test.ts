@@ -1,0 +1,65 @@
+// Cart-abandonment outreach (NM OS Strategy: Cart Abandonment, Peter 2026-12-22): the cutoff finder
+// agrees with the Place Order gate, the emails keep the diner's page type and date, never blame a
+// checkout failure on anyone, and the send path keeps its guards (claim first, switch off by default,
+// hello.discocater.com, no cron).
+import { strict as assert } from 'node:assert'
+import { readFileSync } from 'node:fs'
+import { isDateTimeBookable, type FmScheduleLike } from '../../lib/scheduling/cutoffs'
+import { findSlotCutoff } from '../../lib/cart-outreach/cutoff'
+import { renderOutreachEmail, restaurantLink, clockLabel, outreachSubject, OUTREACH_POSTAL_ADDRESS } from '../../lib/cart-outreach/emails'
+import { CANNOT_TAKE_ORDERS } from '../../lib/checkout-funnel'
+
+let n = 0
+const ok = (c: unknown, m: string) => { assert.ok(c, m); n++ }
+const eq = (a: unknown, b: unknown, m: string) => { assert.deepEqual(a, b, m); n++ }
+
+// ── cutoff ──────────────────────────────────────────────────────────────────
+// Mon–Thu 10:00–13:00, 24h lead time, the process's own clock (timezone null). Slot: Wed 12:00.
+const WED = '2026-11-11'
+const days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY'].map(d => ({ days: d, fromPickUpTime: '10:00', toPickUpTime: '13:00' }))
+const lead: FmScheduleLike = { prepTime: 24, repeatWeekDays: days, rollingAvailability: 30, timezone: null }
+const tueEight = new Date(2026, 10, 10, 8, 0)
+const event = new Date(2026, 10, 11, 12, 0)
+const c = findSlotCutoff(lead, WED, '12:00', 0, event, tueEight)
+ok(!c.passed && c.at, 'Wed 12:00 is still bookable on Tue 08:00')
+ok(isDateTimeBookable(lead, WED, '12:00', new Date(c.at!.getTime() - 1_000), 0), 'the gate says yes a second before the cutoff')
+ok(!isDateTimeBookable(lead, WED, '12:00', new Date(c.at!.getTime() + 60_000), 0), 'and no a minute after it')
+eq(c.at!.getTime(), new Date(2026, 10, 10, 12, 0).getTime(), 'cutoff is exactly Tue 12:00 (24h before)')
+const late = findSlotCutoff(lead, WED, '12:00', 0, event, new Date(2026, 10, 10, 13, 0))
+eq(late, { at: null, passed: true }, 'after the lead-time cutoff it has passed')
+eq(findSlotCutoff(lead, '2026-11-13', '12:00', 0, new Date(2026, 10, 13, 12, 0), tueEight).passed, true, 'a Friday (not served) is never bookable')
+
+// ── links and copy ──────────────────────────────────────────────────────────
+eq(restaurantLink('beach-buns', '1P', '2026-12-30'), 'https://www.discocater.com/order/beach-buns?date=2026-12-30', '1P stays /order, with the date')
+eq(restaurantLink('beach-buns', '3P', '2026-12-30'), 'https://www.discocater.com/restaurants/beach-buns?date=2026-12-30', '3P stays /restaurants')
+eq(restaurantLink('beach-buns', null, null), 'https://www.discocater.com/restaurants/beach-buns', 'no route = marketplace page, no date')
+eq(clockLabel('12:30'), '12:30 PM', 'clock'); eq(clockLabel('09:05'), '9:05 AM', 'clock am'); eq(clockLabel('00:15'), '12:15 AM', 'midnight')
+const input = {
+  firstName: 'Sam', restaurantName: 'Beach Buns', restaurantSlug: 'beach-buns', route: '1P', eventDate: '2026-12-30',
+  eventTime: '12:30', cutoffAt: new Date('2026-12-28T19:00:00Z'), timezone: 'America/New_York', expiresOn: '2027-02-20', recipientEmail: 'sam@example.com',
+}
+for (const kind of ['nudge', 'free_delivery'] as const) {
+  const { subject, html } = renderOutreachEmail(kind, input)
+  eq(subject, outreachSubject(kind, 'Beach Buns'), `${kind}: subject`)
+  ok(html.includes('https://www.discocater.com/order/beach-buns?date=2026-12-30'), `${kind}: links back to /order with the date`)
+  ok(html.includes('December 30, 2026') && html.includes('12:30 PM'), `${kind}: names their date and time`)
+  ok(html.includes('Dec 28, 2:00 PM EST'), `${kind}: cutoff in the restaurant's zone`)
+  ok(html.includes('%unsubscribe_url%'), `${kind}: unsubscribe link`)
+  ok(!/\b(our fault|our end|our mistake|our error|sorry|apolog|technical (issue|problem|error)|went wrong on)/i.test(html), `${kind}: never blames anyone for a checkout problem`)
+}
+ok(renderOutreachEmail('free_delivery', input).html.includes('February 20, 2027'), 'free delivery: states its expiry')
+eq(OUTREACH_POSTAL_ADDRESS, null, 'no postal address yet, so real sends stay refused')
+
+// ── path C alert codes ──────────────────────────────────────────────────────
+eq(Object.keys(CANNOT_TAKE_ORDERS).sort(), ['ordering_off', 'payment_unavailable', 'restaurant_not_orderable', 'tax_not_set_up'], 'only restaurant-wide refusals alert')
+
+// ── source guards ───────────────────────────────────────────────────────────
+const src = readFileSync('lib/cart-outreach/outreach.ts', 'utf8')
+ok(src.includes("process.env.CART_OUTREACH_SENDING_ENABLED === 'true'"), 'sending is off unless explicitly switched on')
+ok(src.indexOf('await claim(') < src.indexOf('giveFreeDelivery(to') && src.indexOf('await claim(') < src.indexOf('const res = await sendEmail({\n    to, subject'), 'claim before the promotion and the send')
+ok(src.includes("OUTREACH_DOMAIN = 'hello.discocater.com'"), 'sends from hello.discocater.com')
+ok(src.includes('emailDiner: false'), "the promotion's own email stays off")
+ok(src.includes('nmBlockedEmails([to])') && src.includes('mailgunSuppressions(to)'), 'do-not-contact and Mailgun checked at click time')
+ok(!/cron|setInterval|schedule\(/i.test(readFileSync('lib/cart-outreach/outreach.ts', 'utf8').replace(/\/\/.*$/gm, '')), 'no scheduled sending')
+
+console.log(`cart-outreach: ${n} passed`)
