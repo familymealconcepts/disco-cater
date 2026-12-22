@@ -76,12 +76,14 @@ export function renderOutreachEmail(kind: OutreachKind, p: OutreachEmailInput): 
   const help = `<p style="margin:0 0 12px 0;">Your cart wasn't saved, so you'll need to add your items again. If anything got in the way at checkout, just reply to this email and our team will help you place the order.</p>`
   const sign = `<p style="margin:0;">The Disco Cater team</p>`
 
+  // The nudge is only the order they started, the restaurant, the date, the cutoff and a link back
+  // (Peter 2026-12-22). It never mentions free delivery or any offer: that is the other button's job,
+  // the escalation.
   const body = kind === 'nudge'
     ? `${hi}
 <p style="margin:0 0 12px 0;">You started a catering order from <strong>${r}</strong>${when}, but it wasn't placed.</p>
 ${cutoff}
 ${button('Finish your order', url)}
-${help}
 ${sign}`
     : `${hi}
 <p style="margin:0 0 12px 0;">You started a catering order from <strong>${r}</strong>${when}. If you'd like to finish it, delivery is on us.</p>

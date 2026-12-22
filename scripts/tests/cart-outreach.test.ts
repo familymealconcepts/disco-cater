@@ -48,6 +48,14 @@ for (const kind of ['nudge', 'free_delivery'] as const) {
   ok(!/\b(our fault|our end|our mistake|our error|sorry|apolog|technical (issue|problem|error)|went wrong on)/i.test(html), `${kind}: never blames anyone for a checkout problem`)
 }
 ok(renderOutreachEmail('free_delivery', input).html.includes('February 20, 2027'), 'free delivery: states its expiry')
+const textOf = (html: string) => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+const nudgeText = textOf(renderOutreachEmail('nudge', input).html)
+ok(!/free|delivery|promotion|offer|discount|\bon us\b|%|\$/i.test(nudgeText), 'nudge: no free delivery or any offer (that is the other button)')
+ok(!/cart wasn't saved|reply to this email/i.test(nudgeText), 'nudge: nothing beyond the order, date, cutoff and link')
+for (const kind of ['nudge', 'free_delivery'] as const) {
+  eq((textOf(renderOutreachEmail(kind, input).html).match(/\bHi\b/g) ?? []).length, 1, `${kind}: one greeting`)
+  eq((textOf(renderOutreachEmail(kind, { ...input, firstName: null }).html).match(/\bHi\b/g) ?? []).length, 1, `${kind}: one greeting without a name`)
+}
 eq(OUTREACH_POSTAL_ADDRESS, null, 'no postal address yet, so real sends stay refused')
 
 // ── path C alert codes ──────────────────────────────────────────────────────
