@@ -29,7 +29,7 @@ import {
   createPromotion, customerIdForEmail, activateForDiner, defaultExpiresOn, getPromotionById, isEligibleRestaurant,
 } from '../promotions/diner-promotions'
 import { findSlotCutoff, type SlotCutoff } from './cutoff'
-import { mailgunSuppressions, describeHit } from './mailgun-suppression'
+import { mailgunSuppressions, describeHit, trackingIsHttps } from './mailgun-suppression'
 import { renderOutreachEmail, outreachSubject, OUTREACH_POSTAL_ADDRESS, type OutreachKind } from './emails'
 
 export const OUTREACH_CAMPAIGN = 'cart-abandonment'
@@ -141,7 +141,8 @@ async function orderedSince(email: string, since: string): Promise<string | null
 
 // ── What was sent ──────────────────────────────────────────────────────────────
 
-export interface SentRecord { sentAt: string; sentBy: string | null; subject: string | null; recipient: string; promotionId?: number; expiresOn?: string }
+/** messageId: Mailgun's Message-Id without angle brackets, as NM OS's mailgun_events stores it, so NM OS can find the clicks. */
+export interface SentRecord { sentAt: string; sentBy: string | null; subject: string | null; recipient: string; messageId: string | null; promotionId?: number; expiresOn?: string }
 
 export async function sentRecords(sessionIds: string[]): Promise<Map<string, Partial<Record<OutreachKind, SentRecord>>>> {
   const out = new Map<string, Partial<Record<OutreachKind, SentRecord>>>()
@@ -163,6 +164,7 @@ export async function sentRecords(sessionIds: string[]): Promise<Map<string, Par
     const rec: SentRecord = {
       sentAt: new Date(r.sent_at).toISOString(), sentBy: r.actor_email, recipient: r.email,
       subject: typeof r.detail?.subject === 'string' ? r.detail.subject : null,
+      messageId: typeof r.detail?.messageId === 'string' ? r.detail.messageId.replace(/^<|>$/g, '') : null,
       ...(typeof r.detail?.promotionId === 'number' ? { promotionId: r.detail.promotionId } : {}),
       ...(typeof r.detail?.expiresOn === 'string' ? { expiresOn: r.detail.expiresOn } : {}),
     }
@@ -259,7 +261,7 @@ export async function sendOutreach(sessionId: string, kind: OutreachKind, actorE
     })
     const res = await sendEmail({
       to: actor, subject, html, from: OUTREACH_FROM, replyTo: OUTREACH_REPLY_TO, domain: OUTREACH_DOMAIN,
-      skipStandingBcc: true, tags: [`${TAG[kind]}-test`, 'marketing'],
+      skipStandingBcc: true, tags: [`${TAG[kind]}-test`, 'marketing'], trackClicks: await trackingIsHttps(OUTREACH_DOMAIN),
     })
     if (!res.success) return { ok: false, status: 502, error: `Test send failed: ${res.error ?? 'unknown error'}` }
     return { ok: true, sentAt: new Date().toISOString(), recipient: actor, subject, test: true }
@@ -293,7 +295,7 @@ export async function sendOutreach(sessionId: string, kind: OutreachKind, actorE
   })
   const res = await sendEmail({
     to, subject, html, from: OUTREACH_FROM, replyTo: OUTREACH_REPLY_TO, domain: OUTREACH_DOMAIN,
-    skipStandingBcc: true, tags: campaignTags({ tag: TAG[kind] }),
+    skipStandingBcc: true, tags: campaignTags({ tag: TAG[kind] }), trackClicks: await trackingIsHttps(OUTREACH_DOMAIN),
   })
   if (!res.success) {
     // Mailgun refused before accepting: hand the claim back so it can be tried again. The promotion
