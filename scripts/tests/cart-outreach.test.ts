@@ -71,6 +71,13 @@ ok(src.includes('emailDiner: false'), "the promotion's own email stays off")
 ok(src.includes("nmBlockedEmails([to], 'CART_DNC_CHECK_SECRET')") && src.includes('mailgunSuppressions(to)'), 'do-not-contact (with its own secret) and Mailgun checked at click time')
 ok(!/nmBlockedEmails\(\[to\]\)/.test(src), 'cart outreach never sends the campaign scripts\' DNC_CHECK_SECRET')
 ok(/secretEnv: 'DNC_CHECK_SECRET' \| 'CART_DNC_CHECK_SECRET' = 'DNC_CHECK_SECRET'/.test(readFileSync('lib/marketing/nm-do-not-contact.ts', 'utf8')), 'campaign scripts keep DNC_CHECK_SECRET by default')
+// Click tracking (Peter 2026-12-23): per email, only for the two cart sends, only when the domain's links are https.
+const sendSrc = readFileSync('lib/email/send.ts', 'utf8')
+ok(/if \(params\.trackClicks\) form\.append\('o:tracking-clicks', 'htmlonly'\)/.test(sendSrc), 'trackClicks sets o:tracking-clicks for that send only')
+ok((src.match(/trackClicks: await trackingIsHttps\(OUTREACH_DOMAIN\)/g) ?? []).length === 2, 'both cart sends (real and test) ask whether the links are https')
+const mgSrc = readFileSync('lib/cart-outreach/mailgun-suppression.ts', 'utf8')
+ok(/return body\?\.tracking\?\.web_scheme === 'https'/.test(mgSrc) && /catch \{\s*return false/.test(mgSrc), 'only a read of https turns clicks on; any failure leaves them off')
+ok(/messageId: typeof r\.detail\?\.messageId === 'string' \? r\.detail\.messageId\.replace\(\/\^<\|>\$\/g, ''\) : null/.test(src), 'sent records carry the message id without angle brackets')
 ok(!/cron|setInterval|schedule\(/i.test(readFileSync('lib/cart-outreach/outreach.ts', 'utf8').replace(/\/\/.*$/gm, '')), 'no scheduled sending')
 
 // ── which secret goes to NM OS (fetch stubbed; no network) ─────────────────

@@ -68,6 +68,12 @@ export interface SendEmailParams {
    *  Mailgun caps a message at 3 tags and rejects an over-long one, so callers
    *  should pass a single short kebab-case tag. Transactional mail passes none. */
   tags?: string[]
+  /** Turn on Mailgun click tracking for THIS send only (`o:tracking-clicks: htmlonly`).
+   *
+   *  The domain-level click setting stays off, so no other mail has its links rewritten. Only the
+   *  cart-outreach emails pass it, and only when the domain's tracking links are https
+   *  (lib/cart-outreach/mailgun-suppression.ts trackingIsHttps). Peter, 2026-12-23. */
+  trackClicks?: boolean
   /** The order this email is about. Sent as Mailgun user-variable
    *  `v:order-number`, which comes back on every Events API record for the
    *  message — that is how lib/email-failures.ts ties a permanent failure to
@@ -264,6 +270,7 @@ export async function sendEmail(params: SendEmailParams): Promise<SendResult> {
     form.append('text', text)
     if (replyTo) form.append('h:Reply-To', replyTo)
     for (const t of params.tags || []) form.append('o:tag', t)
+    if (params.trackClicks) form.append('o:tracking-clicks', 'htmlonly')
     if (params.orderNumber != null && String(params.orderNumber).trim()) form.append('v:order-number', String(params.orderNumber).trim())
     // See "THE `Sender:` HEADER" above. Null for an already-aligned From (the
     // campaign path), in which case the parameter is not sent at all.

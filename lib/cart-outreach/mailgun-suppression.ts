@@ -41,3 +41,24 @@ export async function mailgunSuppressions(email: string): Promise<SuppressionHit
   }))
   return results.filter((r): r is SuppressionHit => r != null)
 }
+
+/**
+ * Are this domain's tracking links https? Click tracking is turned on for a cart email only when they
+ * are (Peter 2026-12-23: email.hello.discocater.com got its certificate that day). Any failure reads
+ * as false: the email still goes, just without click tracking. Read only.
+ */
+export async function trackingIsHttps(domain: string): Promise<boolean> {
+  const key = process.env.MAILGUN_CAMPAIGN_API_KEY
+  if (!key) return false
+  try {
+    const res = await fetch(`https://api.mailgun.net/v3/domains/${encodeURIComponent(domain)}/tracking`, {
+      headers: { Authorization: `Basic ${Buffer.from(`api:${key}`).toString('base64')}` },
+      signal: AbortSignal.timeout(5_000),
+    })
+    if (!res.ok) return false
+    const body = (await res.json().catch(() => null)) as { tracking?: { web_scheme?: string } } | null
+    return body?.tracking?.web_scheme === 'https'
+  } catch {
+    return false
+  }
+}
