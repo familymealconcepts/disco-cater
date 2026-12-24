@@ -64,6 +64,8 @@ eq(Object.keys(CANNOT_TAKE_ORDERS).sort(), ['ordering_off', 'payment_unavailable
 
 // ── source guards ───────────────────────────────────────────────────────────
 const src = readFileSync('lib/cart-outreach/outreach.ts', 'utf8')
+ok(src.includes("OUTREACH_FROM = 'Disco Cater <concierge@discocater.com>'") && src.includes("OUTREACH_REPLY_TO = 'concierge@discocater.com'"), 'From and Reply-To are both concierge@ (replies land where NM OS reads)')
+ok(src.includes("OUTREACH_DOMAIN = 'hello.discocater.com'") && !src.includes('hello@discocater.com'), 'still sent through hello.discocater.com; hello@ no longer used')
 ok(src.includes("process.env.CART_OUTREACH_SENDING_ENABLED === 'true'"), 'sending is off unless explicitly switched on')
 ok(src.indexOf('await claim(') < src.indexOf('giveFreeDelivery(to') && src.indexOf('await claim(') < src.indexOf('const res = await sendEmail({\n    to, subject'), 'claim before the promotion and the send')
 ok(src.includes("OUTREACH_DOMAIN = 'hello.discocater.com'"), 'sends from hello.discocater.com')

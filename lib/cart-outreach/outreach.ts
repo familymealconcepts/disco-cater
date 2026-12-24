@@ -34,7 +34,12 @@ import { renderOutreachEmail, outreachSubject, OUTREACH_POSTAL_ADDRESS, type Out
 
 export const OUTREACH_CAMPAIGN = 'cart-abandonment'
 export const OUTREACH_DOMAIN = 'hello.discocater.com'
-export const OUTREACH_FROM = 'Disco Cater <hello@discocater.com>'
+/**
+ * From and Reply-To are both concierge@ (Peter, 2026-12-23), so every reply lands in a mailbox NM OS
+ * reads. Sent through the hello.discocater.com Mailgun domain: DKIM d=hello.discocater.com and the
+ * bounce Return-Path align with a discocater.com From under discocater.com's relaxed DMARC (adkim=r, aspf=r).
+ */
+export const OUTREACH_FROM = 'Disco Cater <concierge@discocater.com>'
 export const OUTREACH_REPLY_TO = 'concierge@discocater.com'
 const TAG: Record<OutreachKind, string> = { nudge: 'cart-abandon-nudge', free_delivery: 'cart-abandon-free-delivery' }
 /** Test sends go only to our own team. */
