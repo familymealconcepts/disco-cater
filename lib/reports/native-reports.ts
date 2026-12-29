@@ -5,8 +5,8 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib'
 import { sql } from '../db'
 import { displayEmail } from '../customer-email-guard'
 import {
-  ORDER_REPORT_COLUMNS, LOCATION_COLUMN, buildOrderReportRows, totalsRow, TOTALS_LABEL,
-  reconcileRow, type OrderReportRow,
+  ORDER_REPORT_COLUMNS, LEGACY_REPORT_COLUMNS, LOCATION_COLUMN, buildOrderReportRows, totalsRow, TOTALS_LABEL,
+  reconcileRow, reconcileMoney, type OrderReportRow,
 } from './order-report-rows'
 import { resolvePeriod, type PeriodSpec, type Frequency } from './report-period'
 import { provenanceCsvRows, provenanceSummary } from './report-provenance'
@@ -28,7 +28,7 @@ export interface ReportColumn { category: string; key: string; displayLabel: str
 // `Location` is offered too, for a report covering several restaurants.
 export const REPORT_COLUMNS: ReportColumn[] = [
   { category: 'Restaurant', key: LOCATION_COLUMN.key, displayLabel: LOCATION_COLUMN.label },
-  ...ORDER_REPORT_COLUMNS.map(c => ({
+  ...LEGACY_REPORT_COLUMNS.map(c => ({
     category: c.financial ? 'Financials' : 'Order',
     key: c.key,
     displayLabel: c.label,
@@ -49,7 +49,14 @@ const ALWAYS_INCLUDED = 'totalDistributed'
  */
 export const FIXED_REPORT_COLUMNS: string[] = REPORT_COLUMNS.map(c => c.key).filter(k => !NEVER_SHOWN_COLUMNS.has(k))
 
-const COLUMN_LABEL: Record<string, string> = Object.fromEntries(REPORT_COLUMNS.map(c => [c.key, c.displayLabel]))
+// REPORT_COLUMNS (the picker's catalogue, and the fixed-columns importer's header) is the
+// frozen LEGACY sheet: EggBred's importer must never see its columns change. Every other
+// scheduled report renders the restaurant view (ORDER_REPORT_COLUMNS), so both sets of
+// labels resolve here.
+const COLUMN_LABEL: Record<string, string> = {
+  ...Object.fromEntries(REPORT_COLUMNS.map(c => [c.key, c.displayLabel])),
+  ...Object.fromEntries(ORDER_REPORT_COLUMNS.map(c => [c.key, c.label])),
+}
 
 export interface ReportFilter {
   dateType?: 'orderDate' | 'createdDate'
@@ -136,7 +143,7 @@ export function reportPeriod(
 // currency here without a second list to remember to update. The old hand-written
 // set (subtotal/tax/total) silently left every new financial column unformatted
 // and produced an EMPTY totals row.
-const MONEY_KEYS = new Set(ORDER_REPORT_COLUMNS.filter(c => c.financial).map(c => c.key))
+const MONEY_KEYS = new Set([...LEGACY_REPORT_COLUMNS, ...ORDER_REPORT_COLUMNS].filter(c => c.financial).map(c => c.key))
 
 // Fetch the report rows + resolved column list from disco_orders for the given
 // config + period. Shared by both the CSV and PDF generators so the two formats
@@ -216,9 +223,11 @@ export class ReportReconciliationError extends Error {
   }
 }
 
-function assertReconciled(rows: OrderReportRow[]): void {
-  const failures = rows.map(r => ({ r, c: reconcileRow(r) })).filter(x => !x.c.ok)
-    .map(x => ({ orderId: x.r.orderId, expected: x.c.expected, got: x.r.totalDistributed, delta: x.c.delta }))
+function assertReconciled(rows: OrderReportRow[], fixedColumns: boolean): void {
+  // A fixed-columns (importer) report carries the frozen legacy sheet, so it is held to the legacy check.
+  const check = fixedColumns ? reconcileRow : reconcileMoney
+  const failures = rows.map(r => ({ r, c: check(r) })).filter(x => !x.c.ok)
+    .map(x => ({ orderId: x.r.orderId, expected: x.c.expected, got: fixedColumns ? x.r.totalDistributed : x.r.restaurantPayout, delta: x.c.delta }))
   if (failures.length) throw new ReportReconciliationError(failures)
 }
 
@@ -229,7 +238,7 @@ export async function generateReportCsv(
   period: { from: string; to: string },
 ): Promise<{ csv: string; rowCount: number; invalidColumns: string[]; rows: OrderReportRow[] }> {
   const { rows, useCols, totals, invalidColumns } = await fetchReportRows(cfg, period)
-  assertReconciled(rows)
+  assertReconciled(rows, !!cfg.fixedColumns)
   const header = useCols.map(k => csvCell(COLUMN_LABEL[k])).join(',')
   const lines = rows.map(r => useCols.map(k => csvCell(MONEY_KEYS.has(k) ? money(cellOf(r, k)) : cellOf(r, k))).join(','))
   // An importer reads every line under the header as an order.
@@ -274,6 +283,8 @@ const PDF_COL_WEIGHT: Record<string, number> = {
   serviceCharge: 0.95, discount: 0.85, leadGenOne: 0.9, leadGenTwo: 0.9,
   gross: 0.95, stripeFee: 0.9, refundAmount: 0.9, thirdPartySubsidy: 1, roundingAdjustment: 0.95, refundStripeFee: 0.95,
   totalDistributed: 1.1,
+  food: 0.95, tax: 0.85, ownDelivery: 1, service: 0.95, tip: 0.85, discountApplied: 0.85, courierDelivery: 1, courierTip: 0.9,
+  orderTotal: 1, courier: 0.9, stripeFeeActual: 0.9, leadGen1: 0.9, leadGen2: 0.9, heldForRestaurant: 1, restaurantPayout: 1.1, dinerRefund: 1,
 }
 
 function truncateToWidth(text: string, font: PDFFont, size: number, maxW: number): string {
@@ -289,7 +300,7 @@ export async function generateReportPdf(
   period: { from: string; to: string },
 ): Promise<{ pdf: Uint8Array; rowCount: number; invalidColumns: string[]; rows: OrderReportRow[] }> {
   const { rows, useCols, totals, invalidColumns } = await fetchReportRows(cfg, period)
-  assertReconciled(rows)
+  assertReconciled(rows, !!cfg.fixedColumns)
   const doc = await PDFDocument.create()
   const font = await doc.embedFont(StandardFonts.Helvetica)
   const bold = await doc.embedFont(StandardFonts.HelveticaBold)
