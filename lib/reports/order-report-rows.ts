@@ -49,7 +49,14 @@ import { orderDayKey } from '../order-time'
 /** FM's 21, plus the two native-only columns. `financial` marks FM's 15 summed columns. */
 export interface ReportColumnDef { key: string; label: string; financial: boolean; nativeOnly?: boolean; hiddenByDefault?: boolean }
 
-export const ORDER_REPORT_COLUMNS: ReportColumnDef[] = [
+/**
+ * THE OLD SHEET, FROZEN. Only a fixed-columns scheduled report reads it (EggBred's
+ * weekly importer, the one report with fixed_columns = true): a machine reads that
+ * file, so its header and figures must never change under it. Every other surface
+ * shows ORDER_REPORT_COLUMNS (the restaurant view) or INTERNAL_REPORT_COLUMNS
+ * (Super Admin), built from what Stripe actually moved — see stripeMoney below.
+ */
+export const LEGACY_REPORT_COLUMNS: ReportColumnDef[] = [
   { key: 'orderId', label: 'Order ID', financial: false },
   { key: 'customerName', label: 'Name', financial: false },
   { key: 'createdDate', label: 'Created Date', financial: false },
@@ -141,6 +148,190 @@ export const ORDER_REPORT_COLUMNS: ReportColumnDef[] = [
   { key: 'totalDistributed', label: 'Total Distributed', financial: true },
 ]
 
+// ── THE PAYOUT FROM THE MONEY THAT MOVED (Peter, 2026-12-29) ─────────────────
+// Every money figure comes from Stripe: what the diner paid (charged less
+// refunded), Stripe's actual fee, and the restaurant's payout (transfers less
+// reversals, less refund fees taken from its other payouts, less anything Disco
+// holds for it). Nothing is recalculated, and there is no adjustment column.
+//
+// Two views of the same figures:
+//   INTERNAL (Super Admin): the lines the diner paid for add up to Diner paid;
+//     Diner paid − Stripe fee − Courier − Disco fee − Held = Restaurant payout.
+//     Disco fee is what Disco actually kept: on #900002611 $7.50, not the $7.47
+//     charged, because the edit took 3¢ more from the restaurant.
+//   RESTAURANT: Disco's fee is not shown (Peter's ruling 2026-09-22 stands).
+//     Order total − Courier − Stripe fee − Lead Gen − Held = Restaurant payout,
+//     exactly, wherever Disco kept what it charged. Where it did not (a refund
+//     that took nothing back, an edit's cents) the restaurant's row is short or
+//     over by that difference, and nothing on the sheet papers over it.
+//
+// Deductions are stored NEGATIVE, so every money cell on a row sums to the payout.
+// The lines are the FINAL order: an edit's lowered figures, and for a refund made
+// with the Refund button (Stripe does not record which lines it refunded) each
+// line scaled by the share of the charge the diner kept, the leftover cent on Food.
+// Courier is the one figure not from Stripe: Disco pays couriers outside the order's
+// charge, so it is the delivery fee and courier tip as charged (plus any subsidy the
+// restaurant covers), scaled like the lines.
+
+/** Restaurant view: the portal table, its CSV/XLS/PDF, and every scheduled report that is not fixed-columns. */
+export const ORDER_REPORT_COLUMNS: ReportColumnDef[] = [
+  { key: 'orderId', label: 'Order ID', financial: false },
+  { key: 'customerName', label: 'Name', financial: false },
+  { key: 'createdDate', label: 'Created Date', financial: false },
+  { key: 'serviceType', label: 'Service', financial: false },
+  { key: 'orderDate', label: 'Order Date', financial: false },
+  { key: 'orderTime', label: 'Order Time', financial: false },
+  { key: 'orderStatus', label: 'Status', financial: false },
+  { key: 'paymentStatus', label: 'Payment', financial: false },
+  { key: 'food', label: 'Food', financial: true },
+  { key: 'tax', label: 'Tax', financial: true },
+  { key: 'ownDelivery', label: 'Delivery Fee (Self-Delivery)', financial: true },
+  { key: 'service', label: 'Service charge', financial: true },
+  { key: 'tip', label: 'Tip', financial: true },
+  { key: 'discountApplied', label: 'Discount', financial: true },
+  { key: 'courierDelivery', label: 'Delivery Fee (Third-Party)', financial: true },
+  { key: 'courierTip', label: 'Courier Tip', financial: true },
+  { key: 'orderTotal', label: 'Order total', financial: true },
+  { key: 'courier', label: 'Courier', financial: true },
+  { key: 'stripeFeeActual', label: 'Stripe fee', financial: true },
+  { key: 'leadGen1', label: 'Lead Gen 1', financial: true },
+  { key: 'leadGen2', label: 'Lead Gen 2', financial: true },
+  { key: 'heldForRestaurant', label: 'Held for restaurant', financial: true },
+  { key: 'restaurantPayout', label: 'Restaurant payout', financial: true },
+  { key: 'dinerRefund', label: 'Diner refund (not in payout)', financial: true },
+]
+
+/** Internal view (Super Admin Banking → Payouts): what each party actually received. */
+export const INTERNAL_REPORT_COLUMNS: ReportColumnDef[] = [
+  { key: 'orderId', label: 'Order ID', financial: false },
+  { key: 'createdDate', label: 'Created Date', financial: false },
+  { key: 'serviceType', label: 'Service', financial: false },
+  { key: 'orderDate', label: 'Order Date', financial: false },
+  { key: 'orderStatus', label: 'Status', financial: false },
+  { key: 'paymentStatus', label: 'Payment', financial: false },
+  { key: 'food', label: 'Food', financial: true },
+  { key: 'tax', label: 'Tax', financial: true },
+  { key: 'ownDelivery', label: 'Delivery Fee (Self-Delivery)', financial: true },
+  { key: 'service', label: 'Service charge', financial: true },
+  { key: 'tip', label: 'Tip', financial: true },
+  { key: 'discountApplied', label: 'Discount', financial: true },
+  { key: 'courierDelivery', label: 'Delivery Fee (Third-Party)', financial: true },
+  { key: 'courierTip', label: 'Courier Tip', financial: true },
+  { key: 'platformFee', label: 'Platform fee charged', financial: true },
+  { key: 'dinerPaid', label: 'Diner paid', financial: true },
+  { key: 'stripeFeeActual', label: 'Stripe fee', financial: true },
+  { key: 'courier', label: 'Courier', financial: true },
+  { key: 'discoFee', label: 'Disco fee', financial: true },
+  { key: 'heldForRestaurant', label: 'Held for restaurant', financial: true },
+  { key: 'restaurantPayout', label: 'Restaurant payout', financial: true },
+  { key: 'dinerRefund', label: 'Diner refund (not in payout)', financial: true },
+]
+
+/** The money keys of both views, for formatting and totals. */
+export const PAYOUT_MONEY_KEYS = [
+  'food', 'tax', 'ownDelivery', 'service', 'tip', 'discountApplied', 'courierDelivery', 'courierTip', 'platformFee',
+  'orderTotal', 'dinerPaid', 'courier', 'stripeFeeActual', 'leadGen1', 'leadGen2', 'discoFee', 'heldForRestaurant',
+  'restaurantPayout', 'dinerRefund',
+] as const
+export type PayoutMoneyKey = typeof PAYOUT_MONEY_KEYS[number]
+
+export interface OrderLines {
+  food: number; tax: number; ownDelivery: number; service: number; tip: number
+  /** Negative. */
+  discount: number
+  courierDelivery: number; courierTip: number; platformFee: number
+}
+const LINE_KEYS: (keyof OrderLines)[] = ['food', 'tax', 'ownDelivery', 'service', 'tip', 'discount', 'courierDelivery', 'courierTip', 'platformFee']
+
+/** The order's lines scaled to add up to `target` exactly; the leftover cent goes on Food. */
+export function scaleLines(lines: OrderLines, target: number): { lines: OrderLines; k: number } {
+  const sum = r2(LINE_KEYS.reduce((a, k) => a + lines[k], 0))
+  if (Math.abs(sum - target) < 0.005) return { lines: { ...lines }, k: 1 }
+  const k = sum !== 0 ? target / sum : 0
+  const out = Object.fromEntries(LINE_KEYS.map(key => [key, r2(lines[key] * k)])) as unknown as OrderLines
+  out.food = r2(out.food + target - LINE_KEYS.reduce((a, key) => a + out[key], 0))
+  return { lines: out, k }
+}
+
+export interface MoneyInput {
+  paid: boolean
+  settlement: 'native' | 'fm'
+  /** The order's current figures (an edit's lowered ones), as the diner was charged for them. */
+  lines: OrderLines
+  leadGenOne: number; leadGenTwo: number
+  /** Third-party delivery subsidy the restaurant covers (a −$0.01 is the rounding bug's cent). */
+  subsidy: number
+  /** Stripe's facts for a Disco-processed order, dollars. Null before the first sync or when a payout is pending. */
+  facts: { captured: number; refunded: number; stripeFee: number; transferred: number; reversed: number; takenBack: number; held: number } | null
+  /** Fallbacks: the stored Stripe fee, the computed payout and the refund outside edits (no facts, or a FamilyMeal row). */
+  storedStripeFee: number; fallbackPayout: number; refundOutsideEdits: number
+}
+
+export interface StripeMoney extends Record<PayoutMoneyKey, number> {
+  /** Restaurant view only: Order total + its deductions − payout. Zero wherever Disco kept what it charged. */
+  restaurantGap: number
+  /** Where the money figures came from. */
+  moneySource: 'stripe' | 'computed' | 'familymeal' | 'unpaid'
+}
+
+/** Every money figure on both views, from what actually moved. Pure, so it is tested directly. */
+export function stripeMoney(i: MoneyInput): StripeMoney {
+  const neg = (x: number) => (x === 0 ? 0 : -r2(x))
+  const build = (lines: OrderLines, k: number, dinerPaid: number, stripeFee: number, held: number, payout: number, dinerRefund: number, source: StripeMoney['moneySource'], subsidy = i.subsidy): StripeMoney => {
+    const lg1 = r2(i.leadGenOne * k), lg2 = r2(i.leadGenTwo * k)
+    const courier = r2(lines.courierDelivery + lines.courierTip + r2(subsidy * k))
+    const orderTotal = r2(dinerPaid - lines.platformFee)
+    const discoFee = r2(dinerPaid - stripeFee - courier - held - payout)
+    return {
+      food: lines.food, tax: lines.tax, ownDelivery: lines.ownDelivery, service: lines.service, tip: lines.tip,
+      discountApplied: lines.discount, courierDelivery: lines.courierDelivery, courierTip: lines.courierTip, platformFee: lines.platformFee,
+      orderTotal, dinerPaid: r2(dinerPaid), courier: neg(courier), stripeFeeActual: neg(stripeFee), leadGen1: neg(lg1), leadGen2: neg(lg2),
+      discoFee: neg(discoFee), heldForRestaurant: neg(held), restaurantPayout: r2(payout), dinerRefund: r2(dinerRefund),
+      restaurantGap: r2(orderTotal - courier - stripeFee - lg1 - lg2 - held - payout),
+      moneySource: source,
+    }
+  }
+  const sum = r2(LINE_KEYS.reduce((a, k) => a + i.lines[k], 0))
+  if (!i.paid) {
+    const z = build(i.lines, 1, 0, 0, 0, 0, 0, 'unpaid')
+    return { ...z, orderTotal: r2(sum - i.lines.platformFee), courier: 0, leadGen1: 0, leadGen2: 0, discoFee: 0, restaurantGap: 0 }
+  }
+  if (i.settlement === 'fm') {
+    // FamilyMeal's own figures (Disco holds no record of its money): FM takes the whole refund from the
+    // restaurant, so only the restaurant's lines carry it and the payout is FM's formula.
+    const own = r2(i.lines.food + i.lines.tax + i.lines.ownDelivery + i.lines.service + i.lines.tip + i.lines.discount)
+    const scaledOwn = scaleLines({ ...i.lines, courierDelivery: 0, courierTip: 0, platformFee: 0 }, r2(own - i.refundOutsideEdits)).lines
+    const lines = { ...scaledOwn, courierDelivery: i.lines.courierDelivery, courierTip: i.lines.courierTip, platformFee: i.lines.platformFee }
+    const dinerPaid = r2(sum - i.refundOutsideEdits)
+    // FM's payout formula ignores the subsidy, so it is not part of this row's money (subsidy 0).
+    return build(lines, 1, dinerPaid, i.storedStripeFee, 0, i.fallbackPayout, i.refundOutsideEdits, 'familymeal', 0)
+  }
+  if (!i.facts) {
+    const dinerPaid = r2(sum - i.refundOutsideEdits)
+    const { lines, k } = scaleLines(i.lines, dinerPaid)
+    return build(lines, k, dinerPaid, i.storedStripeFee, 0, i.fallbackPayout, i.refundOutsideEdits, 'computed')
+  }
+  const f = i.facts
+  const dinerPaid = r2(f.captured - f.refunded)
+  const { lines, k } = scaleLines(i.lines, dinerPaid)
+  const payout = r2(f.transferred - f.reversed - f.takenBack - f.held)
+  return build(lines, k, dinerPaid, f.stripeFee, f.held, payout, f.refunded, 'stripe')
+}
+
+/**
+ * The money check a report must pass before it is shown or sent: the lines add up to
+ * what the diner paid, and Diner paid − Stripe fee − Courier − Disco fee − Held is the
+ * payout. True by construction; asserted so a future edit cannot quietly break it.
+ * The restaurant view's gap is NOT a failure (see the header above).
+ */
+export function reconcileMoney(r: OrderReportRow): { ok: boolean; expected: number; delta: number } {
+  if (r.paid === false) return { ok: r.restaurantPayout === 0, expected: 0, delta: Math.abs(r.restaurantPayout) }
+  const lines = r2(r.food + r.tax + r.ownDelivery + r.service + r.tip + r.discountApplied + r.courierDelivery + r.courierTip + r.platformFee)
+  const expected = r2(r.dinerPaid + r.stripeFeeActual + r.courier + r.discoFee + r.heldForRestaurant)
+  const delta = r2(Math.max(Math.abs(lines - r.dinerPaid), Math.abs(expected - r.restaurantPayout)))
+  return { ok: delta < 0.011, expected, delta }
+}
+
 export const LOCATION_COLUMN: ReportColumnDef = { key: 'location', label: 'Location', financial: false }
 
 export interface OrderReportRow {
@@ -194,6 +385,15 @@ export interface OrderReportRow {
   /** Not columns — carried so callers can filter without a second query. */
   orderStatus: string
   deliveryType: string | null
+  // ── The payout from the money that moved (stripeMoney). Deductions negative. ──
+  food: number; tax: number; ownDelivery: number; service: number; tip: number; discountApplied: number
+  courierDelivery: number; courierTip: number; platformFee: number
+  orderTotal: number; dinerPaid: number; courier: number; stripeFeeActual: number; leadGen1: number; leadGen2: number
+  discoFee: number; heldForRestaurant: number; restaurantPayout: number; dinerRefund: number
+  /** Not a column: Order total + the restaurant view's deductions − payout. */
+  restaurantGap: number
+  /** Not a column: where the money figures came from. */
+  moneySource: StripeMoney['moneySource']
 }
 
 const n = (v: unknown): number => { const x = Number(v); return Number.isFinite(x) ? x : 0 }
@@ -320,7 +520,7 @@ export async function buildOrderReportRows(opts: BuildOptions): Promise<OrderRep
            sf.order_reference IS NOT NULL AS has_facts, sf.captured AS sf_captured, sf.refunded AS sf_refunded,
            sf.stripe_fee AS sf_stripe_fee, sf.fee_known AS sf_fee_known, sf.transferred AS sf_transferred,
            sf.reversed AS sf_reversed, sf.invoice_status AS sf_invoice_status,
-           (sf.detail ? 'held') AS sf_held, (sf.detail ? 'pendingTransfers') AS sf_pending,
+           (sf.detail ? 'held') AS sf_held, (sf.detail ? 'pendingTransfers') AS sf_pending, sf.detail->'held' AS sf_held_detail,
            (o.fm_order_reference IS NULL) AS disco_processed,
            (EXISTS (SELECT 1 FROM disco_stripe_payments sp WHERE sp.order_reference = o.reference AND sp.status = 'SUCCEEDED')
               OR o.stripe_invoice_status = 'paid') AS paid_in_disco
@@ -440,7 +640,26 @@ export async function buildOrderReportRows(opts: BuildOptions): Promise<OrderRep
     // the ROUNDING ADJUSTMENT note. FamilyMeal-copied rows keep their figures.
     const storedSubsidy = n(row.third_party_delivery_subsiding)
     const roundingCent = isNative && storedSubsidy < 0 && storedSubsidy >= -0.01
+    // ── THE PAYOUT FROM THE MONEY THAT MOVED (stripeMoney) ────────────────────
+    // A pending transfer means the payout is not yet known: those rows use the computed figures.
+    const heldDetail = Array.isArray(row.sf_held_detail) ? row.sf_held_detail as { amount?: number; reversed?: number }[] : []
+    const heldDollars = r2(heldDetail.reduce((a, h) => a + n(h.amount) - n(h.reversed), 0) / 100)
+    const money = stripeMoney({
+      paid, settlement: isNative ? 'native' : 'fm',
+      lines: {
+        food: n(row.subtotal), tax: r2(n(row.state_tax) + n(row.local_tax) + n(row.other_tax)), ownDelivery: n(row.own_delivery_fee),
+        service: n(row.service_charge), tip: n(row.tips_in_price), discount: -n(row.discount),
+        courierDelivery: n(row.third_party_delivery_fee), courierTip: n(row.third_party_delivery_tips), platformFee: n(row.fee),
+      },
+      leadGenOne: n(row.lead_gen_one_disco_fee), leadGenTwo: n(row.lead_gen_two_disco_fee), subsidy: storedSubsidy,
+      facts: isNative && hasFacts && row.sf_fee_known === true && row.sf_pending !== true ? {
+        captured: n(row.sf_captured), refunded: n(row.sf_refunded), stripeFee: n(row.sf_stripe_fee),
+        transferred: n(row.sf_transferred), reversed: n(row.sf_reversed), takenBack: n(row.refund_taken_back), held: heldDollars,
+      } : null,
+      storedStripeFee: stripeFee, fallbackPayout: totalDistributed, refundOutsideEdits: refund,
+    })
     return {
+      ...money,
       // A transferred order is listed under the location that was paid, naming
       // the one that prepares it, so neither reads it as a mistake.
       location: row.transferred_money
@@ -589,5 +808,6 @@ export function totalsRow(allRows: OrderReportRow[]): Partial<OrderReportRow> {
     refundStripeFee: sum(r => r.refundStripeFee),
     payoutAdjustment: sum(r => r.payoutAdjustment ?? 0),
     totalDistributed: sum(r => r.totalDistributed),
+    ...Object.fromEntries(PAYOUT_MONEY_KEYS.map(k => [k, sum(r => r[k])])),
   }
 }

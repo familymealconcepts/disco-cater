@@ -13,9 +13,9 @@ import { cookies } from 'next/headers'
 import { resolveDiscoScopeRef, type RestaurantAuthContext } from '../restaurant-auth-context'
 import { getRestaurantRef, getFmSessionPermittedRefs, RESTAURANT_TOKEN_COOKIE } from '../restaurant-auth'
 import { resolveDiscoGroupScope } from '../restaurant-write-scope'
-import { visibleReportColumns } from './visible-columns'
+import { visibleReportColumns, type ReportView } from './visible-columns'
 import {
-  ORDER_REPORT_COLUMNS, LOCATION_COLUMN, buildOrderReportRows, totalsRow, reconcileRow,
+  ORDER_REPORT_COLUMNS, INTERNAL_REPORT_COLUMNS, LOCATION_COLUMN, buildOrderReportRows, totalsRow, reconcileMoney,
   type OrderReportRow, type ReportColumnDef,
 } from './order-report-rows'
 
@@ -66,21 +66,21 @@ export async function resolveReportRefs(ctx: RestaurantAuthContext): Promise<str
 }
 
 /** The export's column set: visibleReportColumns, resolved to definitions. */
-export function activeReportColumns(rows: OrderReportRow[], multiLocation: boolean): ReportColumnDef[] {
+export function activeReportColumns(rows: OrderReportRow[], multiLocation: boolean, view: ReportView = 'restaurant'): ReportColumnDef[] {
   const byKey = new Map<string, ReportColumnDef>(
-    [LOCATION_COLUMN, ...ORDER_REPORT_COLUMNS].map(c => [c.key, c]),
+    [LOCATION_COLUMN, ...(view === 'internal' ? INTERNAL_REPORT_COLUMNS : ORDER_REPORT_COLUMNS)].map(c => [c.key, c]),
   )
-  return visibleReportColumns(rows, { multiLocation })
+  return visibleReportColumns(rows, { multiLocation, view })
     .map(k => byKey.get(k))
     .filter((c): c is ReportColumnDef => !!c)
 }
 
 export type LoadedOrderReport =
   | { ok: true; rows: OrderReportRow[]; cols: ReportColumnDef[]; totals: Partial<OrderReportRow>; multiLocation: boolean }
-  | { ok: false; broken: { r: OrderReportRow; c: ReturnType<typeof reconcileRow> }[] }
+  | { ok: false; broken: { r: OrderReportRow; c: ReturnType<typeof reconcileMoney> }[] }
 
 export async function loadOrderReport(opts: {
-  refs: string[]; from: string; to: string; dateField: 'order_date' | 'created_at'; logTag: string
+  refs: string[]; from: string; to: string; dateField: 'order_date' | 'created_at'; logTag: string; view?: ReportView
 }): Promise<LoadedOrderReport> {
   const rows = await buildOrderReportRows({ refs: opts.refs, from: opts.from, to: opts.to, dateField: opts.dateField })
 
@@ -89,14 +89,16 @@ export async function loadOrderReport(opts: {
   // reconciling against the row's own visible components, this refuses to
   // render rather than publishing a plausible wrong number. A quietly
   // misstated payout is the worst outcome available here.
-  const broken = rows.map(r => ({ r, c: reconcileRow(r) })).filter(x => !x.c.ok)
+  // Since 2026-12-29 the check is the money identity (reconcileMoney): the lines add up to what the
+  // diner paid, and what each party received adds up to it too.
+  const broken = rows.map(r => ({ r, c: reconcileMoney(r) })).filter(x => !x.c.ok)
   if (broken.length) {
-    console.error(`[${opts.logTag}] payout failed to reconcile:`, broken.slice(0, 5).map(b => ({ order: b.r.orderId, expected: b.c.expected, got: b.r.totalDistributed, delta: b.c.delta })))
+    console.error(`[${opts.logTag}] payout failed to reconcile:`, broken.slice(0, 5).map(b => ({ order: b.r.orderId, expected: b.c.expected, got: b.r.restaurantPayout, delta: b.c.delta })))
     return { ok: false, broken }
   }
 
   const multiLocation = new Set(rows.map(r => r.location)).size > 1
-  return { ok: true, rows, cols: activeReportColumns(rows, multiLocation), totals: totalsRow(rows), multiLocation }
+  return { ok: true, rows, cols: activeReportColumns(rows, multiLocation, opts.view ?? 'restaurant'), totals: totalsRow(rows), multiLocation }
 }
 
 /**

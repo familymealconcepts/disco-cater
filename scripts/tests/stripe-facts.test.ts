@@ -5,8 +5,7 @@ import { readFileSync } from 'node:fs'
 import { paymentLabel, PAID_LABELS } from '../../lib/order/stripe-facts'
 import { trueupDelta, trueupEnabled } from '../../lib/order/stripe-fee-trueup'
 import { capShortfallCents } from '../../lib/order/refund-stripe-fee'
-import { reconcileRow, totalsRow, TOTALS_LABEL, ORDER_REPORT_COLUMNS, type OrderReportRow } from '../../lib/reports/order-report-rows'
-import { visibleReportColumns } from '../../lib/reports/visible-columns'
+import { reconcileRow, totalsRow, TOTALS_LABEL, LEGACY_REPORT_COLUMNS, type OrderReportRow } from '../../lib/reports/order-report-rows'
 
 let passed = 0
 const failures: string[] = []
@@ -85,20 +84,20 @@ check('the totals row sums paid orders only', () => {
   eq([t.netSales, t.gross, t.totalDistributed], [100, 100, 86.8], 'totals')
   ok(/paid/i.test(TOTALS_LABEL), 'label says so')
 })
-check('a rounding-bug cent shows as Rounding Adjustment, not as a subsidy', () => {
+// The legacy sheet (LEGACY_REPORT_COLUMNS) is now read only by the fixed-columns importer
+// report; the visible sheets are tested in scripts/tests/payout-from-stripe.test.ts.
+check('a rounding-bug cent shows as Rounding Adjustment on the legacy sheet, not as a subsidy', () => {
   // #900000338-shaped: stored subsidy −$0.01, Stripe paid the cent.
   const r = row({ thirdPartySubsidy: 0, roundingAdjustment: 0.01, totalDistributed: 86.81 })
   ok(reconcileRow(r).ok, 'reconciles to what Stripe paid')
-  const cols = visibleReportColumns([r, row({})])
-  ok(!cols.includes('thirdPartySubsidy') && cols.includes('roundingAdjustment'), 'subsidy hidden, rounding shown')
   eq(totalsRow([r, row({})]).roundingAdjustment, 0.01, 'totalled')
 })
 check('the stored −$0.01 becomes the adjustment for native rows only', () => {
   ok(rep0.includes('const roundingCent = isNative && storedSubsidy < 0 && storedSubsidy >= -0.01'), 'native only, one cent')
   ok(rep0.includes('thirdPartySubsidy: roundingCent ? 0 : storedSubsidy,'), 'subsidy zeroed')
 })
-check('Payment and Payout Adjustment are columns; adjustment sits before Total Distributed', () => {
-  const keys = ORDER_REPORT_COLUMNS.map(c => c.key)
+check('legacy sheet: Payment and Payout Adjustment are columns; adjustment sits before Total Distributed', () => {
+  const keys = LEGACY_REPORT_COLUMNS.map(c => c.key)
   ok(keys.indexOf('paymentStatus') === keys.indexOf('orderStatus') + 1, 'payment after status')
   ok(keys.indexOf('payoutAdjustment') === keys.indexOf('totalDistributed') - 1, 'adjustment before payout')
 })

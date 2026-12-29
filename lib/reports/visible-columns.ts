@@ -3,7 +3,8 @@
 // ── ONE RULE, ONE PLACE ─────────────────────────────────────────────────────
 // Peter's rulings, 2026-10-02:
 //   * show a column only if it carries a non-zero value in the period reported
-//   * always show Net Sales, Gross and Total Distributed, even at zero
+//   * always show Net Sales, Gross and Total Distributed, even at zero (now Food, Order total
+//     and Restaurant payout: the same three on the 2026-12-29 sheet)
 //   * never show the FamilyMeal fee
 //   * columns may change from period to period, and that is fine
 //
@@ -24,7 +25,7 @@
 // no zero, so the equivalent test is whether ANY row carries a value — a Name
 // column that is blank on every row is just as empty as a $0.00 one. That keeps
 // one rule rather than exempting half the table from it.
-import { ORDER_REPORT_COLUMNS, LOCATION_COLUMN, type OrderReportRow } from './order-report-rows'
+import { ORDER_REPORT_COLUMNS, INTERNAL_REPORT_COLUMNS, LOCATION_COLUMN, type OrderReportRow } from './order-report-rows'
 
 /**
  * Never dropped, whatever the period holds.
@@ -36,7 +37,12 @@ import { ORDER_REPORT_COLUMNS, LOCATION_COLUMN, type OrderReportRow } from './or
  * against its bank, and the column whose absence this estate has already been
  * burned by once.
  */
-export const ALWAYS_SHOWN_COLUMNS = ['netSales', 'gross', 'totalDistributed'] as const
+export const ALWAYS_SHOWN_COLUMNS = ['food', 'orderTotal', 'restaurantPayout'] as const
+
+/** The Super Admin view always shows the four figures each party's share is read from. */
+export const INTERNAL_ALWAYS_SHOWN_COLUMNS = ['dinerPaid', 'stripeFeeActual', 'discoFee', 'restaurantPayout'] as const
+
+export type ReportView = 'restaurant' | 'internal'
 
 /**
  * THE FAMILYMEAL FEE IS NOT A COLUMN AND MUST NOT BECOME ONE.
@@ -48,6 +54,13 @@ export const ALWAYS_SHOWN_COLUMNS = ['netSales', 'gross', 'totalDistributed'] as
  * future column named for it fails the assertion below rather than shipping.
  */
 export const NEVER_SHOWN_COLUMNS = new Set(['fee', 'fmFee', 'familyMealFee'])
+
+/**
+ * Disco's fee, and the figures that would let it be read off the restaurant's sheet,
+ * stay off the RESTAURANT view (Peter, 2026-12-29: "Disco's fee does not appear on
+ * the restaurant's sheet"). The Super Admin view shows them.
+ */
+export const RESTAURANT_NEVER_SHOWN_COLUMNS = new Set(['discoFee', 'dinerPaid', 'platformFee'])
 
 function hasValue(row: OrderReportRow, key: string): boolean {
   const v = (row as unknown as Record<string, unknown>)[key]
@@ -74,10 +87,12 @@ function hasValue(row: OrderReportRow, key: string): boolean {
  */
 export function visibleReportColumns(
   rows: OrderReportRow[],
-  opts?: { multiLocation?: boolean },
+  opts?: { multiLocation?: boolean; view?: ReportView },
 ): string[] {
-  const always = new Set<string>(ALWAYS_SHOWN_COLUMNS)
-  const keys = ORDER_REPORT_COLUMNS.map(c => c.key).filter(k => !NEVER_SHOWN_COLUMNS.has(k))
+  const internal = opts?.view === 'internal'
+  const always = new Set<string>(internal ? INTERNAL_ALWAYS_SHOWN_COLUMNS : ALWAYS_SHOWN_COLUMNS)
+  const keys = (internal ? INTERNAL_REPORT_COLUMNS : ORDER_REPORT_COLUMNS).map(c => c.key)
+    .filter(k => !NEVER_SHOWN_COLUMNS.has(k) && (internal || !RESTAURANT_NEVER_SHOWN_COLUMNS.has(k)))
 
   const kept = keys.filter(k => always.has(k) || rows.some(r => hasValue(r, k)))
 

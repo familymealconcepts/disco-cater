@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const num = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) ? n : 0 }
-const money = (n: number) => `$${n.toFixed(2)}`
+const money = (n: number) => (n < 0 ? `-$${(-n).toFixed(2)}` : `$${n.toFixed(2)}`)
 
 // ── COLUMN SET ────────────────────────────────────────────────────────────────
 // FamilyMeal's RESTAURANT_REPORT_COLUMNS, in FM's order with FM's headers, so a
@@ -28,6 +28,7 @@ const money = (n: number) => `$${n.toFixed(2)}`
 // The column choice is visibleReportColumns, the same function the scheduled
 // reports call (lib/reports/order-report-load.ts activeReportColumns).
 const MONEY_KEYS = new Set(ORDER_REPORT_COLUMNS.filter(c => c.financial).map(c => c.key))
+// Deductions are stored negative (lib/reports/order-report-rows.ts stripeMoney): shown as −$11.14.
 
 function cellFor(r: Partial<OrderReportRow>, key: string): string {
   const v = (r as Record<string, unknown>)[key]
